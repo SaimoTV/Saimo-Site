@@ -11,6 +11,8 @@
  * Formato igual ao que os apps já leem (teams, league, time_start, players).
  * Horários em Brasília (-03:00). Jogo sem canal confirmado também entra.
  */
+import { origemPermitida, recusarOrigem } from './_lib/origem';
+
 
 interface Liga {
   caminho: string;
@@ -464,6 +466,8 @@ function mesmoJogo(a: EventoSaida, b: EventoSaida): boolean {
 }
 
 export const onRequestGet: PagesFunction = async (ctx) => {
+  // Site que copia o Saimo não usa a nossa agenda.
+  if (!origemPermitida(ctx.request)) return recusarOrigem();
   // A agenda inteira fica 60 s no cache da borda: com muitos apps abertos, só um
   // pedido por minuto por região vai à ESPN e à grade (menos CPU e subpedidos).
   const cache = (globalThis as unknown as { caches?: { default: Cache } }).caches?.default;
