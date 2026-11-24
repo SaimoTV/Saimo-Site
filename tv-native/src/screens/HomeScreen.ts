@@ -78,6 +78,8 @@ export class HomeScreen {
     };
     State.on('minhas-listas-mudou', recarregarHome);
     State.on('listas-mudaram', recarregarHome);
+    // A Conta Saimo trouxe (ou tirou) o que foi visto em outro aparelho: a fileira acompanha na hora.
+    State.on('conta-sincronizou', () => { this.renderContinueWatching(); });
   }
 
   private boasVindas: HTMLElement;
@@ -172,7 +174,7 @@ export class HomeScreen {
           vod = {
             id: `saved_${p.title}`,
             title: p.title,
-            isSeries: Boolean(p.season && p.episode),
+            isSeries: p.tipo ? p.tipo === 's' : Boolean(p.season && p.episode),
             poster: '',
             genres: [],
             sources: p.url ? [p.url] : undefined,

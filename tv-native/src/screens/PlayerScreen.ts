@@ -293,7 +293,10 @@ export class PlayerScreen {
       // Retomada: verifica se havia progresso salvo
       const saved = Storage.getProgress(vod.title);
       // Série: só retoma se o que foi salvo é deste mesmo episódio (antes o episódio 2 abria no minuto do 1).
+      const [tNum, eNum] = this.numerosDoEpisodio();
       const mesmoEpisodio = !vod.isSeries ||
+        (saved?.season === tNum && saved?.episode === eNum) ||
+        // Gravado antes da 3.3.10 (pela posição na lista).
         (saved?.season === State.currentSeasonIndex + 1 && saved?.episode === State.currentEpisodeIndex + 1);
       if (saved && mesmoEpisodio && saved.position > 30 && (!saved.duration || saved.position / saved.duration < 0.95)) {
         console.info(`[PlayerScreen] Retomando reprodução em ${saved.position}s`);
@@ -441,15 +444,27 @@ export class PlayerScreen {
       const serie = State.currentVOD.isSeries;
       marcarAssistido(State.currentVOD.title, serie ? State.currentSeasonIndex + 1 : undefined, serie ? State.currentEpisodeIndex + 1 : undefined, this.duration);
     }
+    const vod = State.currentVOD;
+    // Filme vai sem temporada (antes ia como T1:E1 e a conta o tratava como série);
+    // série vai com os números de verdade, não a posição na lista.
+    const [temporada, episodio] = vod.isSeries ? this.numerosDoEpisodio() : [0, 0];
     Storage.saveProgress({
-      title: State.currentVOD.title,
+      title: vod.title,
       position: this.currentTime,
       duration: this.duration,
       percent: this.duration > 0 ? Math.round((this.currentTime / this.duration) * 100) : 0,
       updatedAt: Date.now(),
-      season: State.currentSeasonIndex + 1,
-      episode: State.currentEpisodeIndex + 1,
+      ...(vod.isSeries ? { season: temporada, episode: episodio } : {}),
+      tipo: vod.isSeries ? 's' : 'f',
+      ...(vod.year ? { ano: String(vod.year) } : {}),
     });
+  }
+
+  /** Temporada e episódio de verdade (números do acervo) do que está tocando. */
+  private numerosDoEpisodio(): [number, number] {
+    const t = State.currentVOD?.seasons?.[State.currentSeasonIndex];
+    const e = t?.episodes?.[State.currentEpisodeIndex];
+    return [t?.seasonNumber || State.currentSeasonIndex + 1, e?.episodeNumber || State.currentEpisodeIndex + 1];
   }
 
   /** Fonte, tamanho, cor, fundo e posição da legenda (Ajustes > Legendas). */

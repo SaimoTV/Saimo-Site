@@ -161,6 +161,8 @@ Site: Ajustes > Conta Saimo entra com o código do e-mail ou com e-mail e senha,
 
 Custo e remoções (3.3.3): o QR para de perguntar quando o código vence ("Gerar novo QR") e quando a aba fica escondida; pedidos sem sessão vão como `text/plain` (sem OPTIONS). Uma sincronia é um pedido só (PUT com mudança, GET sem), no máximo um envio a cada 2 min; mudança logo depois de sincronizar não se perde mais. O que sai do Continue assistindo, dos favoritos e das Minhas listas é anotado em `src/conta/remocoes.ts` (olhando o antes e o depois de cada gravação) e viaja no pacote, para a sincronia não trazer de volta.
 
+Samsung/LG (`tv-native/src/core/ContaTv.ts`, desde a 3.3.11): filme vai como filme (antes ia com T1:E1 e virava série), série com os números de verdade, favoritos com tipo e ano (`saimo_tv_fav_vod_info`), letra pela regra do acervo e as remoções (`saimo-remocoes`, anotadas em `Storage.removeProgress` e nos dois favoritar) indo e voltando; o Início refaz o "Continuar" quando a sincronia termina. No site, o item sem ano casa com o de mesmo título.
+
 ## Ajustes da 3.3.4
 
 - **LG**: a TV mandava as setas como "voltar/avançar" de mídia (Media Session) e o filme andava mesmo com o foco nos botões (legendas, episódios): agora só vale sem botão em foco, e seta que o app não usou não chega ao vídeo. No ao vivo, a mesma ação vira a seta (abre a lista); com o ponteiro do Magic Remote deixando os controles à vista, sem botão em foco vale o padrão (esquerda/direita/OK abrem a lista, cima/baixo trocam de canal).

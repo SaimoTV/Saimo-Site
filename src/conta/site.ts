@@ -111,7 +111,8 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
       if (!serie && pos / dur >= 0.95) continue;
       const ano = txt(p.ano);
       if (tituloRemovido(reg.prog, { tipo: serie ? 's' : 'f', titulo, ano }, em)) continue;
-      const i = atuais.findIndex((a) => a.origem?.titulo === titulo && (a.origem.ano || '') === ano);
+      // Sem ano de um lado (TVs Samsung/LG): é o mesmo título, não um segundo cartão.
+      const i = atuais.findIndex((a) => a.origem?.titulo === titulo && (!ano || !a.origem.ano || a.origem.ano === ano));
       const local = i >= 0 ? atuais[i] : undefined;
       if (local && num(local.quando) >= em) continue;
       const origem: ItemDestaque = local?.origem ?? { tipo: serie ? 's' : 'f', titulo, letra: txt(p.letra), ano, capa: '' };
@@ -134,7 +135,7 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
   if (Array.isArray(chegou.favTitulos) && chegou.favTitulos.length) {
     const atuais = lerLista<ItemDestaque>(C_FAV_TITULOS, id);
     const tem = (t: string, tipo: string, ano: string) =>
-      atuais.some((x) => x.titulo === t && tipoDoPacote(x.tipo) === tipo && (x.ano || '') === ano);
+      atuais.some((x) => x.titulo === t && tipoDoPacote(x.tipo) === tipo && (!ano || !x.ano || x.ano === ano));
     let mudou = false;
     for (const f of chegou.favTitulos) {
       const titulo = txt(f?.titulo);

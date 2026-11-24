@@ -4,6 +4,28 @@
  * canais/filmes favoritos e histórico.
  */
 
+import { chaveTitulo, gravarRegistro, lerRegistro } from '../../../src/conta/remocoes';
+import { idAtivo } from '../../../src/perfis/perfis';
+
+/** Tipo e ano de um título favorito (a lista de favoritos guarda só o nome). */
+export interface InfoTitulo { tipo: 'f' | 's'; ano: string }
+
+/** A letra do título no formato do Saimo: a primeira, sem acento, em maiúscula; o resto em `#`. */
+export function letraDoTitulo(titulo: string): string {
+  const c = String(titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+}
+
+/** Anota no registro do perfil ativo o que saiu daqui (para a Conta Saimo não trazer de volta). */
+function anotar(f: (r: ReturnType<typeof lerRegistro>, agora: number) => void): void {
+  try {
+    const id = idAtivo();
+    const r = lerRegistro(id);
+    f(r, Date.now());
+    gravarRegistro(id, r);
+  } catch { /* sem armazenamento: segue */ }
+}
+
 export interface VODProgress {
   title: string;
   position: number;      // segundos assistidos
@@ -14,6 +36,10 @@ export interface VODProgress {
   episode?: number;
   episodeTitle?: string;
   url?: string;
+  /** Filme ou série (antes da 3.3.10 os filmes iam com temporada 1 e episódio 1). */
+  tipo?: 'f' | 's';
+  ano?: string;
+  letra?: string;
 }
 
 export interface TVPreferences {
@@ -51,6 +77,8 @@ export class Storage {
   private static PROGRESS_KEY = 'saimo_tv_vod_progress';
   private static FAV_CHANNELS_KEY = 'saimo_tv_fav_channels';
   private static FAV_VOD_KEY = 'saimo_tv_fav_vod';
+  /** Tipo e ano de cada título favorito, pelo nome (vale para todos os perfis). */
+  private static FAV_VOD_INFO_KEY = 'saimo_tv_fav_vod_info';
   private static CACHED_DESTAQUES_KEY = 'saimo_tv_cached_destaques';
   private static CACHED_CHANNELS_KEY = 'saimo_tv_cached_channels';
 
@@ -139,9 +167,12 @@ export class Storage {
       }
       prog.percent = Math.round((prog.position / prog.duration) * 100);
       prog.updatedAt = Date.now();
-      // Ano e letra que vieram da Conta Saimo ficam (o player não os conhece).
-      const antes = all[prog.title] as (VODProgress & { ano?: string; letra?: string }) | undefined;
-      all[prog.title] = { ...(antes?.ano ? { ano: antes.ano } : {}), ...(antes?.letra ? { letra: antes.letra } : {}), ...prog };
+      // Ano e letra que vieram da Conta Saimo ficam quando o player não os traz.
+      const antes = all[prog.title] as VODProgress | undefined;
+      all[prog.title] = {
+        ...(antes?.ano ? { ano: antes.ano } : {}), ...(antes?.letra ? { letra: antes.letra } : {}), ...(antes?.tipo ? { tipo: antes.tipo } : {}),
+        ...prog,
+      };
       localStorage.setItem(this.PROGRESS_KEY, JSON.stringify(all));
     } catch (e) {}
   }
@@ -149,6 +180,12 @@ export class Storage {
   static removeProgress(title: string) {
     try {
       const all = this.getAllProgress();
+      const p = all[title];
+      // Tirado do "Continue assistindo" aqui: os outros aparelhos tiram também.
+      if (p) {
+        const tipo = p.tipo ?? (this.getFavoriteVODInfo(title)?.tipo) ?? (p.season && p.episode ? 's' : 'f');
+        anotar((r, agora) => { r.prog.push({ tipo, titulo: title, ano: p.ano || '', em: agora }); });
+      }
       delete all[title];
       localStorage.setItem(this.PROGRESS_KEY, JSON.stringify(all));
     } catch (e) {}
@@ -168,6 +205,10 @@ export class Storage {
     const isFav = favs.has(name);
     if (isFav) favs.delete(name);
     else favs.add(name);
+    anotar((r, agora) => {
+      if (isFav) { r.canal.push({ nome: name, em: agora }); delete r.canalEm[name]; }
+      else { r.canalEm[name] = agora; r.canal = r.canal.filter((x) => x.nome !== name); }
+    });
     localStorage.setItem(this.FAV_CHANNELS_KEY, JSON.stringify(Array.from(favs)));
     return !isFav;
   }
@@ -180,11 +221,37 @@ export class Storage {
     return new Set();
   }
 
-  static toggleFavoriteVOD(title: string): boolean {
+  static getFavoriteVODInfo(title: string): InfoTitulo | null {
+    try {
+      const m = JSON.parse(localStorage.getItem(this.FAV_VOD_INFO_KEY) || '{}');
+      const v = m && m[title];
+      return v && (v.tipo === 'f' || v.tipo === 's') ? { tipo: v.tipo, ano: String(v.ano || '') } : null;
+    } catch { return null; }
+  }
+
+  static setFavoriteVODInfo(title: string, info: InfoTitulo) {
+    try {
+      const m = JSON.parse(localStorage.getItem(this.FAV_VOD_INFO_KEY) || '{}') || {};
+      const atual = m[title];
+      if (atual && atual.tipo === info.tipo && (atual.ano || '') === (info.ano || '')) return;
+      m[title] = { tipo: info.tipo, ano: info.ano || '' };
+      localStorage.setItem(this.FAV_VOD_INFO_KEY, JSON.stringify(m));
+    } catch { /* cheio: segue */ }
+  }
+
+  /** `info`: filme ou série e o ano, para o favorito casar com o mesmo título nos outros aparelhos. */
+  static toggleFavoriteVOD(title: string, info?: InfoTitulo): boolean {
     const favs = this.getFavoriteVOD();
     const isFav = favs.has(title);
     if (isFav) favs.delete(title);
     else favs.add(title);
+    if (info) this.setFavoriteVODInfo(title, info);
+    const x = info ?? this.getFavoriteVODInfo(title) ?? { tipo: 'f' as const, ano: '' };
+    anotar((r, agora) => {
+      const k = chaveTitulo({ tipo: x.tipo, titulo: title, ano: x.ano });
+      if (isFav) { r.fav.push({ tipo: x.tipo, titulo: title, ano: x.ano, em: agora }); delete r.favEm[k]; }
+      else { r.favEm[k] = agora; r.fav = r.fav.filter((f) => chaveTitulo(f) !== k); }
+    });
     localStorage.setItem(this.FAV_VOD_KEY, JSON.stringify(Array.from(favs)));
     return !isFav;
   }

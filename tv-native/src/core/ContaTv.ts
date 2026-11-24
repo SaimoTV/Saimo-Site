@@ -10,8 +10,11 @@
  */
 import type { Adaptador, DadosDoPerfil } from '../../../src/conta/conta';
 import { gravarNoPerfil, lerDoPerfil } from '../../../src/perfis/perfis';
-import type { VODProgress } from './Storage';
-import { Storage as TvStorage } from './Storage';
+import type { InfoTitulo, VODProgress } from './Storage';
+import { Storage as TvStorage, letraDoTitulo } from './Storage';
+import {
+  camposDoPacote, canalRemovido, chaveTitulo, gravarRegistro, juntarRegistro, lerRegistro, tituloRemovido,
+} from '../../../src/conta/remocoes';
 import { Api } from './Api';
 import { MinhasListas } from './MinhasListas';
 import { Addons } from './Addons';
@@ -41,27 +44,72 @@ function lerJson<T>(chave: string, id: string, padrao: T): T {
   } catch { return padrao; }
 }
 
+/**
+ * Filme ou série e o ano de um título daqui: o que foi gravado com ele, a
+ * informação do favorito, o acervo carregado e, por último, o palpite antigo
+ * (temporada e episódio; antes da 3.3.10 os filmes também iam com T1:E1).
+ */
+function infoDe(titulo: string, p?: VODProgress): InfoTitulo {
+  const fav = TvStorage.getFavoriteVODInfo(titulo);
+  const vod = (State.vodItems || []).find((v) => v.title === titulo);
+  const tipo: 'f' | 's' = p?.tipo ?? fav?.tipo ?? (vod ? (vod.isSeries ? 's' : 'f') : (p && num(p.season) > 0 && num(p.episode) > 0 ? 's' : 'f'));
+  const ano = txt(p?.ano) || fav?.ano || (vod?.year ? String(vod.year) : '');
+  return { tipo, ano };
+}
+
 function dadosDoPerfil(id: string): DadosDoPerfil {
   const prog = lerJson<Record<string, VODProgress>>(C_PROGRESSO, id, {});
+  const reg = lerRegistro(id);
   const progresso = Object.values(prog)
     .filter((p) => p && p.title && num(p.position) > 0 && num(p.duration) > 0)
     .map((p) => {
-      const serie = num(p.season) > 0 && num(p.episode) > 0;
+      const { tipo, ano } = infoDe(p.title, p);
+      const serie = tipo === 's' && num(p.season) > 0 && num(p.episode) > 0;
       return {
-        // Ano e letra só existem no que veio de outro aparelho (guardados junto, para não duplicar).
-        tipo: serie ? 's' : 'f', titulo: p.title, ano: txt((p as Obj).ano), letra: txt((p as Obj).letra),
+        tipo: serie ? 's' : 'f', titulo: p.title, ano, letra: txt(p.letra) || letraDoTitulo(p.title),
         temporada: serie ? num(p.season) : 0, episodio: serie ? num(p.episode) : 0,
         pos: Math.round(num(p.position) * 1000), dur: Math.round(num(p.duration) * 1000), em: num(p.updatedAt),
       };
-    });
+    })
+    // Série sem episódio não casa com nada nos outros aparelhos.
+    .filter((x) => !(x.tipo === 's' && !(x.temporada > 0 && x.episodio > 0)));
   const favTitulos = lerJson<string[]>(C_FAV_VOD, id, [])
     .filter((t) => typeof t === 'string' && t)
-    .map((titulo) => ({ tipo: 'f', titulo, ano: '', letra: '' }));
+    .map((titulo) => {
+      const { tipo, ano } = infoDe(titulo);
+      const x = { tipo, titulo, ano, letra: letraDoTitulo(titulo) };
+      const em = reg.favEm[chaveTitulo(x)];
+      return em ? { ...x, em } : x;
+    });
   const favCanais = lerJson<string[]>(C_FAV_CANAIS, id, []).filter((n) => typeof n === 'string' && n);
-  return { progresso, favTitulos, favCanais };
+  return { progresso, favTitulos, favCanais, extras: camposDoPacote(reg) };
 }
 
-function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil>): void {
+/** Tira daqui o que foi removido (em outro aparelho) depois de entrar. */
+function aplicarRemocoes(id: string, reg: ReturnType<typeof lerRegistro>): void {
+  const prog = lerJson<Record<string, VODProgress>>(C_PROGRESSO, id, {});
+  let mudou = false;
+  for (const [k, p] of Object.entries(prog)) {
+    if (!p?.title) continue;
+    const { tipo, ano } = infoDe(p.title, p);
+    if (tituloRemovido(reg.prog, { tipo, titulo: p.title, ano }, num(p.updatedAt))) { delete prog[k]; mudou = true; }
+  }
+  if (mudou) gravarNoPerfil(C_PROGRESSO, id, JSON.stringify(prog));
+  const fav = lerJson<string[]>(C_FAV_VOD, id, []);
+  const favFica = fav.filter((t) => {
+    const { tipo, ano } = infoDe(t);
+    return !tituloRemovido(reg.fav, { tipo, titulo: t, ano }, num(reg.favEm[chaveTitulo({ tipo, titulo: t, ano })]));
+  });
+  if (favFica.length !== fav.length) gravarNoPerfil(C_FAV_VOD, id, JSON.stringify(favFica));
+  const canais = lerJson<string[]>(C_FAV_CANAIS, id, []);
+  const canaisFica = canais.filter((n) => !canalRemovido(reg, n));
+  if (canaisFica.length !== canais.length) gravarNoPerfil(C_FAV_CANAIS, id, JSON.stringify(canaisFica));
+}
+
+function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj): void {
+  const reg = juntarRegistro(lerRegistro(id), chegou);
+  gravarRegistro(id, reg);
+  aplicarRemocoes(id, reg);
   if (Array.isArray(chegou.progresso) && chegou.progresso.length) {
     const atuais = lerJson<Record<string, VODProgress>>(C_PROGRESSO, id, {});
     let mudou = false;
@@ -71,24 +119,40 @@ function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil>): void {
       if (!titulo || !(pos > 0) || !(dur > 0) || pos / dur > 0.95) continue;
       const serie = p.tipo === 's' && num(p.temporada) > 0 && num(p.episodio) > 0;
       if (p.tipo === 's' && !serie) continue;
+      if (tituloRemovido(reg.prog, { tipo: serie ? 's' : 'f', titulo, ano: txt(p.ano) }, em)) continue;
       const local = atuais[titulo];
       if (local && num(local.updatedAt) >= em) continue;
-      atuais[titulo] = <VODProgress & Obj>{
+      atuais[titulo] = {
         title: titulo, position: pos, duration: dur, percent: Math.round((pos / dur) * 100), updatedAt: em,
-        ...(txt(p.ano) ? { ano: txt(p.ano) } : {}), ...(txt(p.letra) ? { letra: txt(p.letra) } : {}),
+        tipo: serie ? 's' : 'f',
+        ...(txt(p.ano) ? { ano: txt(p.ano) } : local?.ano ? { ano: local.ano } : {}),
+        ...(txt(p.letra) ? { letra: txt(p.letra) } : {}),
         ...(serie ? { season: num(p.temporada), episode: num(p.episodio) } : {}),
       };
       mudou = true;
     }
     if (mudou) gravarNoPerfil(C_PROGRESSO, id, JSON.stringify(atuais));
   }
-  const unir = (chave: string, novos: unknown[]) => {
-    const atuais = lerJson<string[]>(chave, id, []);
-    const somar = [...new Set(novos.map(txt).filter((n) => n && !atuais.includes(n)))];
-    if (somar.length) gravarNoPerfil(chave, id, JSON.stringify([...atuais, ...somar]));
-  };
-  if (Array.isArray(chegou.favTitulos)) unir(C_FAV_VOD, chegou.favTitulos.map((f) => f?.titulo));
-  if (Array.isArray(chegou.favCanais)) unir(C_FAV_CANAIS, chegou.favCanais);
+  // Títulos favoritos: união, sem o que foi removido; o tipo e o ano ficam guardados.
+  if (Array.isArray(chegou.favTitulos) && chegou.favTitulos.length) {
+    const atuais = lerJson<string[]>(C_FAV_VOD, id, []);
+    const somar: string[] = [];
+    for (const f of chegou.favTitulos) {
+      const titulo = txt(f?.titulo);
+      if (!titulo) continue;
+      const tipo: 'f' | 's' = f.tipo === 's' ? 's' : 'f';
+      const ano = txt(f.ano);
+      if (tituloRemovido(reg.fav, { tipo, titulo, ano }, num(f.em))) continue;
+      if (!TvStorage.getFavoriteVODInfo(titulo) || ano) TvStorage.setFavoriteVODInfo(titulo, { tipo, ano });
+      if (!atuais.includes(titulo) && !somar.includes(titulo)) somar.push(titulo);
+    }
+    if (somar.length) gravarNoPerfil(C_FAV_VOD, id, JSON.stringify([...atuais, ...somar]));
+  }
+  if (Array.isArray(chegou.favCanais) && chegou.favCanais.length) {
+    const atuais = lerJson<string[]>(C_FAV_CANAIS, id, []);
+    const somar = [...new Set(chegou.favCanais.map(txt).filter((n) => n && !atuais.includes(n) && !canalRemovido(reg, n)))];
+    if (somar.length) gravarNoPerfil(C_FAV_CANAIS, id, JSON.stringify([...atuais, ...somar]));
+  }
 }
 
 function listas(): Obj {

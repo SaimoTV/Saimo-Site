@@ -301,7 +301,7 @@ export class FichaScreen {
     favBtn.innerHTML = isFav ? 'Nos favoritos' : 'Favoritar';
 
     favBtn.addEventListener('click', () => {
-      const nowFav = Storage.toggleFavoriteVOD(item.title);
+      const nowFav = Storage.toggleFavoriteVOD(item.title, { tipo: item.isSeries ? 's' : 'f', ano: String(item.year || '') });
       favBtn.innerHTML = nowFav ? 'Nos favoritos' : 'Favoritar';
     });
     this.actionsContainer.appendChild(favBtn);
