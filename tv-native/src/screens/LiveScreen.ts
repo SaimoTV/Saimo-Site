@@ -15,12 +15,17 @@ import { ChannelDrawer } from '../components/ChannelDrawer';
 import { SourceModal } from '../components/SourceModal';
 import { SpatialNav } from '../core/SpatialNav';
 import { LogoCarregando } from '../components/LogoCarregando';
+import { Escolha } from '../components/Escolha';
+import { opcoesDeBrilho, rotuloDeBrilho } from '../components/EscolhaDeBrilho';
 
 export class LiveScreen {
   private element: HTMLElement;
   private zapHud: ZapHUD;
   private drawer: ChannelDrawer;
   private sourceModal: SourceModal;
+  private opcoes = new Escolha();
+  private segurarOk: any = null;
+  private okSegurou = false;
   private player: TVPlayerInstance;
 
   private numericBuffer = '';
@@ -68,9 +73,16 @@ export class LiveScreen {
     this.element.appendChild(this.drawer.getElement());
     this.element.appendChild(this.zapHud.getElement());
     this.element.appendChild(this.sourceModal.getElement());
+    this.element.appendChild(this.opcoes.getElement());
 
     // Listener de Teclas Específicas do Ao Vivo
     window.addEventListener('keydown', (e) => this.handleKeyDown(e), true);
+    // Segurar o OK abre as opções do canal (brilho, fontes, multi tela...), como no TV Box.
+    window.addEventListener('keyup', (e) => {
+      if (e.keyCode !== 13) return;
+      clearTimeout(this.segurarOk);
+      this.segurarOk = null;
+    }, true);
     State.on('player-erro', () => {
       if (State.currentScreen === 'live' && !this.player2 && State.currentChannel) this.fonteFalhou();
     });
@@ -417,6 +429,7 @@ export class LiveScreen {
       return;
     }
 
+    if (this.opcoes.aberta()) return;
     const key = e.keyCode;
 
     // D-PAD CIMA / BAIXO -> Zapear Canal
@@ -434,7 +447,10 @@ export class LiveScreen {
       // OK mostra ou esconde a barra do canal
       e.preventDefault();
       e.stopPropagation();
+      if (e.repeat) return;
       if (State.currentChannel) this.zapHud.show(State.currentChannel, State.currentVariantIndex);
+      clearTimeout(this.segurarOk);
+      this.segurarOk = setTimeout(() => { this.segurarOk = null; this.abrirOpcoes(); }, 700);
     } else if (key === 37) {
       // ESQUERDA -> Painel de canais
       e.preventDefault();
@@ -470,6 +486,22 @@ export class LiveScreen {
       e.preventDefault();
       e.stopPropagation();
     }
+  }
+
+  /** Opções do canal no ar: brilho, fontes, favorito, guia e multi tela. */
+  private abrirOpcoes() {
+    const canal = State.currentChannel;
+    if (!canal || this.drawer.isOpen() || this.sourceModal.isOpen() || this.player2) return;
+    const favorito = Storage.getFavoriteChannels().has(canal.name);
+    const itens = [
+      { rotulo: rotuloDeBrilho(), marcada: false, aoEscolher: () => { setTimeout(() => this.opcoes.abrir('Brilho', opcoesDeBrilho()), 0); } },
+      ...(canal.variants.length > 1 ? [{ rotulo: `Fontes  ·  ${canal.variants.length}`, marcada: false, aoEscolher: () => this.openCurrentChannelSources() }] : []),
+      { rotulo: favorito ? 'Tirar dos favoritos' : 'Favoritar', marcada: false, aoEscolher: () => Storage.toggleFavoriteChannel(canal.name) },
+      { rotulo: 'Guia de programação', marcada: false, aoEscolher: () => State.setScreen('guide') },
+      { rotulo: 'Multi tela', marcada: false, aoEscolher: () => this.drawer.escolherSegunda(State.channels, State.currentChannel) },
+      { rotulo: 'Lista de canais', marcada: false, aoEscolher: () => this.abrirPainel() },
+    ];
+    this.opcoes.abrir(canal.name, itens);
   }
 
   private handleNumericInput(digit: string) {

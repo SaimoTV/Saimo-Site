@@ -4,6 +4,7 @@
  * auto-skip de aberturas e encerramento com contagem regressiva para o próximo episódio.
  */
 
+import { opcoesDeBrilho } from '../components/EscolhaDeBrilho';
 import { painelFechouHa } from '../components/Escolha';
 import { MODOS_TELA, aplicarModoTela, guardarModoTela, limparModoTela, modoTelaAtual } from '../core/ModoTela';
 import { resolverDinamica } from '../core/Dinamica';
@@ -114,6 +115,7 @@ export class PlayerScreen {
       onSelectEpisode: (epIdx) => this.switchEpisode(epIdx),
       onTela: () => this.selectTela(),
       onVelocidade: () => this.selectVelocidade(),
+      onBrilho: () => this.subtitleModal.abrir('Brilho', opcoesDeBrilho()),
       onEpisodios: () => this.selectEpisodios(),
       onProximo: () => this.proximoManual(),
     });

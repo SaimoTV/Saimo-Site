@@ -154,7 +154,36 @@ export class Storage {
     return {};
   }
 
+  // Já assistidos (filtro do On Demand): o progresso some ao terminar, então isto guarda à parte.
+  private static readonly ASSISTIDOS_KEY = 'saimo_assistidos';
+
+  static chaveAssistido(titulo: string, serie: boolean): string {
+    return `${serie ? 's' : 'f'}|${titulo.replace(/\s*\(?(19|20)\d{2}\)?\s*$/, '').trim().toLowerCase()}`;
+  }
+
+  static getAssistidos(): Set<string> {
+    try {
+      const data = localStorage.getItem(this.ASSISTIDOS_KEY);
+      if (data) return new Set(JSON.parse(data));
+    } catch (e) {}
+    return new Set();
+  }
+
+  private static marcarAssistido(prog: VODProgress) {
+    try {
+      const serie = (prog.tipo ?? (prog.season && prog.episode ? 's' : 'f')) === 's';
+      // Série: qualquer episódio tocado conta; filme: só perto do fim.
+      if (!serie && !(prog.duration > 0 && prog.position / prog.duration >= 0.9)) return;
+      const todos = this.getAssistidos();
+      const chave = this.chaveAssistido(prog.title, serie);
+      if (todos.has(chave)) return;
+      todos.add(chave);
+      localStorage.setItem(this.ASSISTIDOS_KEY, JSON.stringify([...todos]));
+    } catch (e) {}
+  }
+
   static saveProgress(prog: VODProgress) {
+    this.marcarAssistido(prog);
     try {
       const all = this.getAllProgress();
       // Não salva se viu menos de 30 segundos ou se já terminou (mais de 95%)

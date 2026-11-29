@@ -5,6 +5,7 @@
  */
 
 import { State } from '../core/State';
+import { Storage } from '../core/Storage';
 import { nomeDoPais } from '../../../src/services/infoDosTitulos';
 import { Api, VODItem, DestaqueFila, Novelinha } from '../core/Api';
 import { paradaDaNovelinha } from './NovelinhaScreen';
@@ -36,6 +37,8 @@ interface Filtros {
   idade: number | null;
   nota: number;
   pais: string;
+  /** 0 todos, 1 só os já assistidos, 2 só os não assistidos. */
+  vistos: 0 | 1 | 2;
   ordem: Ordem;
 }
 
@@ -61,7 +64,7 @@ export class OnDemandScreen {
   private isLoaded = false;
   private filtrosBar: HTMLElement;
   private escolha = new Escolha();
-  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', ordem: 'destaques' };
+  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', vistos: 0, ordem: 'destaques' };
   private geracao = 0;
 
   constructor() {
@@ -111,7 +114,7 @@ export class OnDemandScreen {
 
   private filtrando(): boolean {
     const f = this.filtros;
-    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || f.ordem !== 'destaques';
+    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || f.vistos !== 0 || f.ordem !== 'destaques';
   }
 
   private renderFiltros() {
@@ -122,11 +125,12 @@ export class OnDemandScreen {
       { id: 'idade', rotulo: `Idade: ${f.idade === null ? 'Todas' : f.idade === 0 ? 'Livre' : `até ${f.idade} anos`}`, ativo: f.idade !== null, abrir: () => this.escolherIdade() },
       { id: 'nota', rotulo: `Nota: ${f.nota ? `${f.nota} ou mais` : 'Qualquer'}`, ativo: f.nota > 0, abrir: () => this.escolherNota() },
       { id: 'pais', rotulo: `País: ${f.pais ? nomeDoPais(f.pais) : 'Todos'}`, ativo: !!f.pais, abrir: () => this.escolherPais() },
+      { id: 'vistos', rotulo: `Assistidos: ${['Todos', 'Só assistidos', 'Não assistidos'][f.vistos]}`, ativo: f.vistos !== 0, abrir: () => this.escolherVistos() },
       { id: 'ordem', rotulo: `Ordem: ${ORDENS.find((o) => o.id === f.ordem)!.rotulo}`, ativo: f.ordem !== 'destaques', abrir: () => this.escolherOrdem() },
     ];
     if (this.filtrando()) {
       botoes.push({ id: 'limpar', rotulo: 'Limpar filtros', ativo: false, abrir: () => {
-        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', ordem: 'destaques' };
+        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', vistos: 0, ordem: 'destaques' };
         this.aplicarFiltros('limpar');
       } });
     }
@@ -206,6 +210,12 @@ export class OnDemandScreen {
     ]);
   }
 
+  private escolherVistos() {
+    this.abrirEscolha('Assistidos', 'vistos', ([[0, 'Todos'], [1, 'Só os que já assisti'], [2, 'Só os que não assisti']] as [0 | 1 | 2, string][]).map(([n, rotulo]) => ({
+      rotulo, marcada: this.filtros.vistos === n, aplicar: () => { this.filtros.vistos = n; },
+    })));
+  }
+
   private escolherNota() {
     this.abrirEscolha('Nota mínima', 'nota', [0, 6, 7, 8].map((n) => ({
       rotulo: n ? `${n} ou mais` : 'Qualquer', marcada: this.filtros.nota === n, aplicar: () => { this.filtros.nota = n; },
@@ -232,6 +242,7 @@ export class OnDemandScreen {
     else if (cat === 'series') base = base.filter((v) => v.isSeries);
     else if (CATEGORIA_DA_ABA[cat]) base = base.filter((v) => Api.temCategoria(v, CATEGORIA_DA_ABA[cat]!));
     const anoDe = (v: VODItem) => Api.detalheDe(v)?.ano || parseInt((v.title.match(/\((\d{4})\)\s*$/) || [])[1] || v.year || '0', 10) || 0;
+    const assistidos = Storage.getAssistidos();
     let lista = base.filter((v) => {
       if (!v.poster) return false;
       if (f.genero && !v.genres.includes(f.genero)) return false;
@@ -240,6 +251,7 @@ export class OnDemandScreen {
       if (f.idade !== null && !(d && d.idade >= 0 && d.idade <= f.idade)) return false;
       if (f.nota > 0 && !(d && d.nota >= f.nota)) return false;
       if (f.pais && d?.pais !== f.pais) return false;
+      if (f.vistos !== 0 && assistidos.has(Storage.chaveAssistido(v.title, v.isSeries)) !== (f.vistos === 1)) return false;
       return true;
     });
     const nome = (v: VODItem) => v.title.toLowerCase();

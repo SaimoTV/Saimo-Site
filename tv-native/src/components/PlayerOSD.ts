@@ -27,6 +27,7 @@ export class PlayerOSD {
   private onSelectEpisodeAction?: (epIndex: number) => void;
   private onTelaAction?: () => void;
   private onVelocidadeAction?: () => void;
+  private onBrilhoAction?: () => void;
   private onEpisodiosAction?: () => void;
   private onProximoAction?: () => void;
   /** Série: ganha os botões Episódios e Próximo. */
@@ -41,11 +42,13 @@ export class PlayerOSD {
     onSelectEpisode?: (epIndex: number) => void;
     onTela?: () => void;
     onVelocidade?: () => void;
+    onBrilho?: () => void;
     onEpisodios?: () => void;
     onProximo?: () => void;
   }) {
     this.onTelaAction = callbacks.onTela;
     this.onVelocidadeAction = callbacks.onVelocidade;
+    this.onBrilhoAction = callbacks.onBrilho;
     this.onEpisodiosAction = callbacks.onEpisodios;
     this.onProximoAction = callbacks.onProximo;
     this.onSeekAction = callbacks.onSeek;
@@ -155,6 +158,7 @@ export class PlayerOSD {
       { id: 'osd-btn-sub', label: `${icone('subs')}Legendas`, action: () => this.onSelectSubtitleAction?.() },
       { id: 'osd-btn-tela', label: `${icone('tela')}Tela`, action: () => this.onTelaAction?.() },
       { id: 'osd-btn-vel', label: `${icone('speed')}Velocidade`, action: () => this.onVelocidadeAction?.() },
+      { id: 'osd-btn-brilho', label: `${icone('tela')}Brilho`, action: () => this.onBrilhoAction?.() },
     ];
     if (this.serie) {
       btns.push({ id: 'osd-btn-eps', label: `${icone('episodes')}Episódios`, action: () => this.onEpisodiosAction?.() });
