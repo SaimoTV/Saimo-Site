@@ -149,7 +149,7 @@ function NumerosAoVivo() {
 
 type IconeProps = { nome: string; tamanho?: number };
 const GITHUB = 'https://github.com/SaimoTV';
-const DISCORD = 'https://discord.gg/BrWbQQhfh7';
+const DISCORD = 'https://discord.gg/avdjBaUCGr';
 
 /* ───────────────────────────── código aberto e comunidade ───────────────────────────── */
 
@@ -169,9 +169,14 @@ function Comunidade() {
           <Icone nome="codigo" tamanho={34} />
           <span><strong>Ver o código no GitHub</strong><small>github.com/SaimoTV · abra uma issue ou mande sua melhoria</small></span>
         </a>
-        <a className="comunidade-cartao grande discord" href={DISCORD} target="_blank" rel="noreferrer noopener">
+        <a className="comunidade-cartao grande discord destaque-novo" href={DISCORD} target="_blank" rel="noreferrer noopener">
           <Icone nome="chat" tamanho={34} />
-          <span><strong>Entrar na comunidade do Discord</strong><small>Ajuda, novidades em primeira mão e conversa com quem usa</small></span>
+          <span>
+            <strong style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Entrar no Discord Oficial <span className="tag-discord-novo">NOVO LINK</span>
+            </strong>
+            <small>Servidor e link atualizados! Entre para suporte, novidades e avisos em primeira mão</small>
+          </span>
         </a>
       </div>
       </div>
@@ -310,9 +315,14 @@ function Heroi() {
               <Icone nome="codigo" tamanho={26} />
               <span><strong>Código aberto</strong><small>Todo o código dos apps no GitHub</small></span>
             </a>
-            <a className="comunidade-cartao discord" href={DISCORD} target="_blank" rel="noreferrer noopener">
+            <a className="comunidade-cartao discord destaque-novo" href={DISCORD} target="_blank" rel="noreferrer noopener">
               <Icone nome="chat" tamanho={26} />
-              <span><strong>Comunidade no Discord</strong><small>Tire dúvidas, sugira e ajude · entrar</small></span>
+              <span>
+                <strong style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  Comunidade no Discord <span className="tag-discord-novo">LINK NOVO</span>
+                </strong>
+                <small>Servidor atualizado · tirar dúvidas, suporte e avisos</small>
+              </span>
             </a>
           </div>
           <ul className="selos rv d4">
@@ -1466,6 +1476,17 @@ export function Landing() {
   }, []);
   return (
     <div className="landing" ref={raiz}>
+      <aside className="banner-discord-aviso" role="alert">
+        <div className="banner-discord-conteudo">
+          <span className="banner-discord-selo">📢 SERVIDOR ATUALIZADO</span>
+          <span className="banner-discord-texto">
+            O link da comunidade oficial no Discord mudou! Se você estava no servidor anterior, entre no novo link para continuar recebendo avisos e suporte.
+          </span>
+          <a className="banner-discord-botao" href={DISCORD} target="_blank" rel="noreferrer noopener">
+            Entrar no Novo Discord →
+          </a>
+        </div>
+      </aside>
       <Cabecalho ancoras />
       <main>
         <Heroi />

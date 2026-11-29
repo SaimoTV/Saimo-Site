@@ -411,7 +411,15 @@ function AjustesConteudo() {
                     <button className="ajustes-botao" onClick={() => navigate('/app')}>Baixar o app (TV Box, Roku, Smart TVs, celular, PC/Mac)</button>
                     <button className="ajustes-botao" onClick={() => navigate('/novidades')}>Novidades</button>
                     <button type="button" className="ajustes-botao destaque" onClick={abrirModalDoacao}>Apoiar o projeto ❤️</button>
-                    <a className="ajustes-botao" href="https://discord.gg/BrWbQQhfh7" target="_blank" rel="noreferrer noopener">Comunidade no Discord</a>
+                    <a
+                      className="ajustes-botao destaque-discord"
+                      href="https://discord.gg/avdjBaUCGr"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      title="Link oficial e atualizado do servidor no Discord"
+                    >
+                      💬 Comunidade no Discord <span className="tag-discord-ajustes">NOVO LINK</span>
+                    </a>
                     {listas.canais && (
                       <a className="ajustes-botao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">Lista de canais (texto)</a>
                     )}

@@ -240,12 +240,12 @@ export const AppHeader = memo(function AppHeader({
           {/* Onde a lista é publicada e onde se pede um canal que falta:
               o mesmo repositório e o mesmo grupo que o aplicativo aponta. */}
           <a
-            className="header-link-btn discord"
-            href="https://discord.gg/BrWbQQhfh7"
+            className="header-link-btn discord link-destaque-discord"
+            href="https://discord.gg/avdjBaUCGr"
             target="_blank"
             rel="noreferrer noopener"
-            title="Comunidade no Discord"
-            aria-label="Comunidade no Discord"
+            title="Comunidade oficial no Discord (Link Novo e Atualizado!)"
+            aria-label="Comunidade oficial no Discord (Link Novo e Atualizado!)"
             data-focusable="true"
             data-focus-key="header-discord"
           >
