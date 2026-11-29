@@ -260,7 +260,7 @@ export class Addons {
   }
 
   static applyDados(payload: unknown): { changedAddons: number; changedDebrid: number } {
-    const res = applyConnectDadosPayload(payload);
+    const res = applyConnectDadosPayload(payload, () => State.emit('addons-changed', loadAddonsFromStorage()));
     if (res.addonsUpdated > 0 || res.debridUpdated > 0) {
       State.emit('addons-changed', loadAddonsFromStorage());
     }

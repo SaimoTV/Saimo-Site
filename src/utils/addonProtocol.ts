@@ -154,11 +154,19 @@ export interface DadosSyncAddonInput {
   url?: string;
   baseUrl?: string;
   manifestUrl?: string;
+  /** Nome que os apps de celular/Android/Windows usam para o mesmo endereço. */
+  transportUrl?: string;
   queryString?: string;
   manifest?: Partial<StremioManifest>;
+  /** Mesmo manifesto, com o nome do app Android. */
+  manifesto?: Partial<StremioManifest>;
   enabled?: boolean;
+  /** Mesmo `enabled`, com o nome do app Android. */
+  habilitado?: boolean;
   addedAt?: number;
+  adicionadoEm?: number;
   order?: number;
+  name?: string;
 }
 
 export interface DadosSyncPayload {
@@ -701,20 +709,28 @@ export function applyDadosSyncMerge(
   currentAddons: AddonRecord[],
   currentDebrid: DebridAccountConfig[],
   dados: unknown,
-): { addons: AddonRecord[]; debrid: DebridAccountConfig[]; addonsUpdated: number; debridUpdated: number } {
+): {
+  addons: AddonRecord[];
+  debrid: DebridAccountConfig[];
+  addonsUpdated: number;
+  debridUpdated: number;
+  /** Add-ons que chegaram sem manifesto (ou com um que não deu para ler): o manifesto é buscado no endereço. */
+  pendentes: Array<{ url: string; enabled: boolean; addedAt?: number }>;
+} {
   const nextAddons = currentAddons.slice();
   const nextDebrid = currentDebrid.slice();
+  const pendentes: Array<{ url: string; enabled: boolean; addedAt?: number }> = [];
   let addonsUpdated = 0;
   let debridUpdated = 0;
 
   if (!dados || typeof dados !== 'object') {
-    return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated };
+    return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated, pendentes };
   }
 
   const payload = dados as DadosSyncPayload;
   // Se vier campo `t`, só processa se `t === 'dados'` (preserva segurança de protocolo)
   if (typeof payload.t === 'string' && payload.t !== 'dados') {
-    return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated };
+    return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated, pendentes };
   }
 
   if (Array.isArray(payload.addons)) {
@@ -722,19 +738,22 @@ export function applyDadosSyncMerge(
       const incoming = payload.addons[i];
       if (!incoming || typeof incoming !== 'object') continue;
 
-      const urlCandidate = incoming.manifestUrl || incoming.baseUrl || incoming.url || '';
+      // Cada app grava o endereço com um nome (manifestUrl, transportUrl, url, baseUrl): vale o primeiro que vier.
+      const urlCandidate = incoming.manifestUrl || incoming.transportUrl || incoming.baseUrl || incoming.url || '';
       const norm = urlCandidate ? normalizeAddonUrl(urlCandidate) : null;
       if (!norm || !norm.ok || !norm.baseUrl || !norm.manifestUrl) continue;
+      const ligado: boolean | undefined =
+        typeof incoming.enabled === 'boolean' ? incoming.enabled
+        : typeof incoming.habilitado === 'boolean' ? incoming.habilitado : undefined;
+      const quando: number | undefined =
+        typeof incoming.addedAt === 'number' ? incoming.addedAt
+        : typeof incoming.adicionadoEm === 'number' ? incoming.adicionadoEm : undefined;
 
       let parsedManifest: StremioManifest | null = null;
-      if (incoming.manifest) {
-        const res = parseStremioManifest(incoming.manifest);
-        if (res.ok && res.manifest) {
-          parsedManifest = res.manifest;
-        } else {
-          // Manifesto inválido ou Nuvio JS plugin é ignorado com segurança
-          continue;
-        }
+      const manifestoCru = incoming.manifest || incoming.manifesto;
+      if (manifestoCru) {
+        const res = parseStremioManifest(manifestoCru);
+        if (res.ok && res.manifest) parsedManifest = res.manifest;
       }
 
       // Procura por manifestUrl normalizada (ou id se não veio manifesto completo, mas manifestUrl bate)
@@ -762,8 +781,8 @@ export function applyDadosSyncMerge(
           manifestUrl: norm.manifestUrl,
           queryString: incoming.queryString !== undefined ? String(incoming.queryString) : (norm.queryString || existing.queryString),
           manifest: parsedManifest || existing.manifest,
-          enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : existing.enabled,
-          addedAt: typeof incoming.addedAt === 'number' ? incoming.addedAt : existing.addedAt,
+          enabled: ligado !== undefined ? ligado : existing.enabled,
+          addedAt: quando !== undefined ? quando : existing.addedAt,
           order: typeof incoming.order === 'number' ? incoming.order : existing.order,
         };
         addonsUpdated++;
@@ -778,11 +797,14 @@ export function applyDadosSyncMerge(
           manifestUrl: norm.manifestUrl,
           queryString: norm.queryString || '',
           manifest: parsedManifest,
-          enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : true,
-          addedAt: typeof incoming.addedAt === 'number' ? incoming.addedAt : Date.now(),
+          enabled: ligado !== undefined ? ligado : true,
+          addedAt: quando !== undefined ? quando : Date.now(),
           order: typeof incoming.order === 'number' ? incoming.order : nextAddons.length,
         });
         addonsUpdated++;
+      } else {
+        // Sem manifesto aproveitável: não descarta, pede o manifesto ao endereço.
+        pendentes.push({ url: norm.manifestUrl, enabled: ligado !== undefined ? ligado : true, addedAt: quando });
       }
     }
     nextAddons.sort((a, b) => a.order - b.order);
@@ -819,7 +841,7 @@ export function applyDadosSyncMerge(
     }
   }
 
-  return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated };
+  return { addons: nextAddons, debrid: nextDebrid, addonsUpdated, debridUpdated, pendentes };
 }
 
 /** Gera payload `{ t: "dados" }` pronto para exportação/Connect incluindo apenas contas Debrid opt-in (`syncWithConnect === true`). */
@@ -839,6 +861,14 @@ export function buildDadosSyncExport(
       enabled: a.enabled,
       addedAt: a.addedAt,
       order: a.order,
+      // Os mesmos dados com os nomes dos outros apps (celular, Android, Windows):
+      // um app que lê só um dos nomes também enxerga o add-on.
+      transportUrl: a.manifestUrl,
+      url: a.manifestUrl,
+      name: a.manifest && a.manifest.name,
+      habilitado: a.enabled,
+      adicionadoEm: a.addedAt,
+      manifesto: a.manifest,
     })),
   };
   if (optInDebrid.length > 0) {

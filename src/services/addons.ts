@@ -167,7 +167,11 @@ export function testAddon(addon: AddonRecord): Promise<AddonTestResult> {
 
 /** Aplica payload `{ t: "dados", addons?, debrid? }` recebido via Saimo Connect ou importação manual. */
 export function aplicarDadosConnect(dados: unknown): { addonsUpdated: number; debridUpdated: number } {
-  const res = applyConnectDadosPayload(dados);
+  const res = applyConnectDadosPayload(dados, () => {
+    // Chegou (já com o manifesto buscado) um add-on que veio só com o endereço.
+    snapshotAddons = loadAddonsFromStorage();
+    emitirMudancaAddons();
+  });
   if (res.addonsUpdated > 0) {
     snapshotAddons = res.addons;
     emitirMudancaAddons();

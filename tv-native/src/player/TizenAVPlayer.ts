@@ -26,6 +26,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
   private currentPosition = 0;
   private timer: any = null;
   private isPrepared = false;
+  /** Posição pedida (s) antes de o AVPlay terminar de preparar: entra assim que ele estiver pronto. */
+  private pendingSeek: number | null = null;
 
   constructor(videoElement: HTMLVideoElement, events: PlayerEvents) {
     this.video = videoElement;
@@ -105,6 +107,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
     this.setMseActive(true);
     try {
       await this.ensureHlsPlayer().play(source);
+      if (this.pendingSeek !== null && gen === this.playGen) { this.fallbackHls?.seek(this.pendingSeek); }
+      this.pendingSeek = null;
     } catch (e: any) {
       if (gen !== this.playGen || this.backend !== 'hls') return;
       this.events.onError?.(e?.message || 'Erro no player HLS no Tizen');
@@ -210,7 +214,19 @@ export class TizenAVPlayer implements TVPlayerInstance {
         () => {
           if (gen !== this.playGen || this.backend !== 'avplay') return;
           this.isPrepared = true;
-          this.avplay.play();
+          // "Continuar de onde parou": o pedido chegou antes de o stream estar pronto (o play() devolve
+          // logo, sem esperar o prepareAsync); vai para a posição e só então toca.
+          const alvo = this.pendingSeek;
+          this.pendingSeek = null;
+          if (alvo !== null && alvo > 0) {
+            try {
+              this.avplay.seekTo(alvo * 1000, () => { try { this.avplay.play(); } catch {} }, () => { try { this.avplay.play(); } catch {} });
+            } catch {
+              this.avplay.play();
+            }
+          } else {
+            this.avplay.play();
+          }
           try {
             this.currentDuration = (this.avplay.getDuration() || 0) / 1000;
           } catch {}
@@ -233,6 +249,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
     }
 
     this.stop();
+    this.pendingSeek = null;
     const gen = ++this.playGen;
     this.currentSource = source;
     this.triedHls = false;
@@ -288,6 +305,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   seek(seconds: number) {
     if (this.backend === 'hls') { this.fallbackHls?.seek(seconds); return; }
+    if (this.backend === 'avplay' && !this.isPrepared) { this.pendingSeek = seconds; return; }
     try {
       if (this.isPrepared) this.avplay.seekTo(seconds * 1000);
     } catch (e) {}

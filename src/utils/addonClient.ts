@@ -729,8 +729,12 @@ export async function searchAddonsCatalogs(
   return out;
 }
 
-/** Aplica payload `{ t: "dados", addons?, debrid? }` no localStorage mantendo compatibilidade reversa. */
-export function applyConnectDadosPayload(dados: unknown): {
+/**
+ * Aplica payload `{ t: "dados", addons?, debrid? }` no localStorage mantendo compatibilidade reversa.
+ * Add-on que chegou sem manifesto legível é instalado em segundo plano pelo endereço;
+ * `aoHidratar` avisa a tela quando algum entrar.
+ */
+export function applyConnectDadosPayload(dados: unknown, aoHidratar?: () => void): {
   addons: AddonRecord[];
   debrid: DebridAccountConfig[];
   addonsUpdated: number;
@@ -741,7 +745,43 @@ export function applyConnectDadosPayload(dados: unknown): {
   const merged = applyDadosSyncMerge(currentAddons, currentDebrid, dados);
   if (merged.addonsUpdated > 0) saveAddonsToStorage(merged.addons);
   if (merged.debridUpdated > 0) saveDebridToStorage(merged.debrid);
+  if (merged.pendentes.length > 0) void hidratarPendentes(merged.pendentes, aoHidratar);
   return merged;
+}
+
+let hidratando = false;
+let filaPendentes: Array<{ url: string; enabled: boolean; addedAt?: number }> = [];
+
+/** Instala, um por vez, os add-ons que vieram só com o endereço. */
+async function hidratarPendentes(
+  novos: Array<{ url: string; enabled: boolean; addedAt?: number }>,
+  aoHidratar?: () => void,
+): Promise<void> {
+  filaPendentes = filaPendentes.concat(novos);
+  if (hidratando) return;
+  hidratando = true;
+  try {
+    while (filaPendentes.length > 0) {
+      const item = filaPendentes.shift() as { url: string; enabled: boolean; addedAt?: number };
+      try {
+        const atuais = loadAddonsFromStorage();
+        const res = await installAddonRecordFromUrl(item.url, atuais);
+        if (res.result.ok && res.result.addon) {
+          const addon = res.result.addon;
+          if (!item.enabled || item.addedAt) {
+            const lista = loadAddonsFromStorage().map((a) =>
+              a.id === addon.id ? { ...a, enabled: item.enabled, addedAt: item.addedAt || a.addedAt } : a);
+            saveAddonsToStorage(lista);
+          }
+          if (aoHidratar) aoHidratar();
+        }
+      } catch {
+        /* endereço fora do ar agora: tenta de novo na próxima sincronia */
+      }
+    }
+  } finally {
+    hidratando = false;
+  }
 }
 
 export function exportConnectDadosPayload(): DadosSyncPayload {

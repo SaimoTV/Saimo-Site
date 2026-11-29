@@ -195,10 +195,19 @@ export function iniciarConnectTv() {
   const primeiro = enderecoDaAbertura() ?? guardado;
   if (primeiro) ligar(primeiro);
 
-  const reabrir = () => { const e = enderecoDaAbertura(); if (e) ligar(e); };
+  // O celular pode chamar com o app já aberto (LG: webOSRelaunch; Samsung: appcontrol,
+  // que umas TVs mandam na janela e outras no documento, e outras só voltam a ficar visíveis).
+  const reabrir = () => {
+    const e = enderecoDaAbertura();
+    if (e && (e !== alvo || !ws)) { tentativas = 0; ligar(e); return true; }
+    return false;
+  };
   document.addEventListener('webOSRelaunch', reabrir);
   document.addEventListener('appcontrol', reabrir);
+  window.addEventListener('appcontrol', reabrir);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !ws && alvo) { tentativas = 0; ligar(alvo); }
+    if (document.visibilityState !== 'visible') return;
+    if (reabrir()) return;
+    if (!ws && alvo) { tentativas = 0; ligar(alvo); }
   });
 }
