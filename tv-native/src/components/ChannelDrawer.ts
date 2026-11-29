@@ -196,8 +196,13 @@ export class ChannelDrawer {
       else return;
       if (k === 37 || k === 39) this.filtrar();
     } else {
+      const ultima = () => { const n = this.secoes.length; return this.secoes[n - 1] === 'Multi tela' ? n - 2 : n - 1; };
       if (k === 40 && this.foco < this.filtrados.length - 1) this.foco++;
       else if (k === 38 && this.foco > 0) this.foco--;
+      // Fim (ou começo) da categoria: segue para a vizinha sem passar pelas abas,
+      // como no TV Box e no celular.
+      else if (k === 40 && this.secao < ultima()) { this.secao++; this.filtrar(); }
+      else if (k === 38 && this.secao > 0) { this.secao--; this.filtrar(); this.foco = Math.max(0, this.filtrados.length - 1); this.topo = Math.max(0, this.foco - 6); }
       else if (k === 37 || k === 38) this.area = 'chips';
       else if (k === 39) { const c = this.filtrados[this.foco]; if (c) this.onOpenChannelSources?.(c); return; }
       else if (k === 13) { const c = this.filtrados[this.foco]; if (c) this.onSelectChannel(c); return; }
