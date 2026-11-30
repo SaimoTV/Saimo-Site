@@ -2,10 +2,10 @@
 #
 # Publica o site no Cloudflare Pages sem passar pelo GitHub (upload direto).
 #
-# Desde 14/11/2026 os três endereços do site ficam na conta Cloudflare
-# gabrielsaimo97@gmail.com e todos são de upload direto (sem Git): saimo-tv
-# (o site de verdade), saimo-tv2 e saimo-tv-f2w (espelhos que servem /api/* para
-# apps velhos). Publicar no GitHub não publica mais o site: rode este script.
+# Desde 14/11/2026 o site fica na conta Cloudflare gabrielsaimo97@gmail.com,
+# por upload direto (sem Git), no projeto saimo-tv. Os espelhos saimo-tv2 e
+# saimo-tv-f2w não existem mais nessa conta e saíram daqui (01/12/2026).
+# Publicar no GitHub não publica o site: rode este script.
 # A variável CATALOGO_FILMES (secreta) de cada projeto aponta para
 # https://filmes-saimo.pages.dev. Para voltar a publicar sozinho a cada push, é
 # preciso conectar o GitHub ao projeto na conta nova (exige a verificação do
@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 
 export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-968be6f37516925498f07fe527c0f42d}"
 export XDG_CONFIG_HOME="${SAIMO_CF_CONFIG:-$HOME/Library/Application Support/SaimoTV/wrangler-97}"
-PROJETOS="${SAIMO_PROJETO_SITE:-saimo-tv saimo-tv2 saimo-tv-f2w}"
+PROJETOS="${SAIMO_PROJETO_SITE:-saimo-tv}"
 
 achar_wrangler() {
   if command -v wrangler >/dev/null 2>&1; then command -v wrangler; return; fi
