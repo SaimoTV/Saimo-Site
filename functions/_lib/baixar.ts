@@ -13,7 +13,7 @@ const ARQUIVO: Record<string, string> = {
   tvbox: 'SaimoTV.apk',
   celular: 'SaimoCell.apk',
   mac: 'SaimoTV.dmg',
-  windows: 'SaimoTV-Windows.zip',
+  windows: 'SaimoTV-Windows-Instalador.exe',
   tizen: 'SaimoTV-Samsung.wgt',
   webos: 'SaimoTV-LG.ipk',
   roku: 'SaimoTV-Roku.zip',

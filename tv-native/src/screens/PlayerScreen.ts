@@ -737,6 +737,31 @@ export class PlayerScreen {
     }
 
     const key = e.keyCode;
+    // Botões de mídia do controle (Samsung e LG): tocar, pausar, avançar, voltar, parar, próximo.
+    const nome = e.key || '';
+    const midia =
+      key === 10252 || nome === 'MediaPlayPause' ? 'alternar'
+      : key === 415 || nome === 'MediaPlay' ? 'tocar'
+      : key === 19 || nome === 'MediaPause' || nome === 'Pause' ? 'pausar'
+      : key === 417 || nome === 'MediaFastForward' ? 'avancar'
+      : key === 412 || nome === 'MediaRewind' ? 'voltar'
+      : key === 413 || nome === 'MediaStop' ? 'parar'
+      : key === 10233 || nome === 'MediaTrackNext' ? 'proximo'
+      : key === 10232 || nome === 'MediaTrackPrevious' ? 'anterior'
+      : null;
+    if (midia) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (midia === 'alternar') this.togglePlay();
+      else if (midia === 'tocar') { if (!this.isPlaying) this.togglePlay(); else this.osd.show(); }
+      else if (midia === 'pausar') { if (this.isPlaying) this.togglePlay(); else this.osd.show(); }
+      else if (midia === 'avancar') { this.osd.focusSeekbar(); this.seekDelta(30); }
+      else if (midia === 'voltar') { this.osd.focusSeekbar(); this.seekDelta(-10); }
+      else if (midia === 'parar') State.setScreen('ficha');
+      else if (midia === 'proximo') { if (State.currentVOD?.isSeries && this.temProximoEpisodio()) this.playNextEpisode(); else this.seekDelta(60); }
+      else if (midia === 'anterior') this.seekDelta(-60);
+      return;
+    }
     const isLeft = key === 37 || e.key === 'ArrowLeft' || e.key === 'Left';
     const isUp = key === 38 || e.key === 'ArrowUp' || e.key === 'Up';
     const isRight = key === 39 || e.key === 'ArrowRight' || e.key === 'Right';

@@ -63,6 +63,9 @@ export class FichaScreen {
 
     this.synopsisEl = document.createElement('div');
     this.synopsisEl.className = 'tv-ficha-synopsis';
+    // Sinopse longa fica cortada: com o foco nela, OK abre o texto inteiro (rola com as setas).
+    this.synopsisEl.setAttribute('data-nav', 'true');
+    this.synopsisEl.addEventListener('click', () => abrirSinopseInteira(this.titleEl.textContent || '', this.synopsisEl.textContent || ''));
 
     this.actionsContainer = document.createElement('div');
     this.actionsContainer.className = 'tv-ficha-actions';
@@ -473,4 +476,42 @@ export class FichaScreen {
     this.similarRail.setCards(cards);
     this.ligarNavegacao();
   }
+}
+
+
+/** A sinopse inteira por cima da ficha: setas rolam, OK ou VOLTAR fecham. */
+function abrirSinopseInteira(titulo: string, texto: string): void {
+  if (!texto.trim()) return;
+  const antes = document.activeElement as HTMLElement | null;
+  const fundo = document.createElement('div');
+  fundo.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(5,8,15,.94);display:flex;align-items:center;justify-content:center;';
+  const caixa = document.createElement('div');
+  caixa.style.cssText = 'width:72%;max-height:80%;display:flex;flex-direction:column;gap:18px;';
+  const t = document.createElement('div');
+  t.textContent = titulo;
+  t.style.cssText = 'font-size:34px;font-weight:800;color:#fff;';
+  const corpo = document.createElement('div');
+  corpo.textContent = texto;
+  corpo.style.cssText = 'font-size:28px;line-height:1.55;color:rgba(255,255,255,.92);overflow-y:auto;white-space:pre-line;padding-right:12px;';
+  const dica = document.createElement('div');
+  dica.textContent = 'Setas para cima e para baixo rolam · OK ou VOLTAR fecham';
+  dica.style.cssText = 'font-size:20px;color:rgba(255,255,255,.55);';
+  caixa.appendChild(t); caixa.appendChild(corpo); caixa.appendChild(dica);
+  fundo.appendChild(caixa);
+  document.body.appendChild(fundo);
+  const tecla = (e: KeyboardEvent) => {
+    const k = e.keyCode;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (k === 38 || e.key === 'ArrowUp') corpo.scrollTop -= 160;
+    else if (k === 40 || e.key === 'ArrowDown') corpo.scrollTop += 160;
+    else if (k === 13 || k === 10009 || k === 461 || k === 8 || k === 27 || e.key === 'Enter' || e.key === 'Escape') {
+      window.removeEventListener('keydown', tecla, true);
+      fundo.remove();
+      antes?.focus();
+    }
+  };
+  // O OK que abriu ainda pode chegar aqui: ouve só depois dele.
+  setTimeout(() => window.addEventListener('keydown', tecla, true), 0);
+  fundo.addEventListener('click', () => { window.removeEventListener('keydown', tecla, true); fundo.remove(); });
 }

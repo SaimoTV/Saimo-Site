@@ -395,7 +395,8 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 /* Ficha: o conteúdo rola (dados, temporadas, episódios, elenco, parecidos) */
 .tv-ficha-content { overflow-y: auto; overflow-x: hidden; height: 100%; scrollbar-width: none; padding-bottom: 120px; }
 .tv-ficha-content::-webkit-scrollbar { display: none; }
-.tv-ficha-synopsis { display: block; -webkit-line-clamp: unset; overflow: visible; max-width: 1250px; font-size: 28px; line-height: 40px; }
+.tv-ficha-synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; max-width: 1250px; font-size: 28px; line-height: 40px; border-radius: 12px; padding: 4px 8px; margin-left: -8px; }
+.tv-ficha-synopsis.nav-focused, .tv-ficha-synopsis:focus { outline: 3px solid #00e3ff; background: rgba(255,255,255,.08); }
 .tv-ficha-extras { display: flex; flex-wrap: wrap; gap: 8px 36px; margin-top: 18px; max-width: 1250px; }
 .tv-ficha-extra { font-size: 24px; line-height: 32px; color: rgba(255,255,255,.85); }
 .tv-ficha-extra b { color: #4fe3d0; font-weight: 500; margin-right: 10px; }

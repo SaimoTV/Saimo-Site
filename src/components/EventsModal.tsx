@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { aplicarFiltro, campeonatosDos, escolherEsporte, esportesDos, filtroEventos } from '../utils/filtroEventos';
 import './EventsModal.css';
 import { cachedChannels, fetchChannels } from '../services/catalogService';
 import { linkCanais } from '../services/listas';
@@ -161,12 +162,25 @@ export function EventsModal({ onClose, onWatch }: EventsModalProps) {
     };
   }, [carregar]);
 
-  const { grupos, total, vivos } = useMemo(() => {
-    const restantes = (jogos ?? []).filter((j) => !acabou(j, agora)).sort((a, b) => a.inicio - b.inicio);
+  // Filtro por esporte e campeonato (as mesmas regras do TV Box e do celular).
+  const [filtro, setFiltro] = useState(() => ({ ...filtroEventos }));
+  const campos = (j: Jogo) => ({ liga: j.liga, casa: j.casa, fora: j.fora });
+  const mudarFiltro = (esporte: string | null | undefined, campeonato: string | null | undefined) => {
+    if (esporte !== undefined) escolherEsporte(esporte);
+    if (campeonato !== undefined) filtroEventos.campeonato = campeonato;
+    setFiltro({ ...filtroEventos });
+  };
+
+  const { grupos, total, vivos, todos } = useMemo(() => {
+    const todos = (jogos ?? []).filter((j) => !acabou(j, agora));
+    const restantes = aplicarFiltro(todos, campos, filtro).sort((a, b) => a.inicio - b.inicio);
     const porGrupo: Jogo[][] = GRUPOS.map(() => []);
     for (const j of restantes) porGrupo[grupoDe(j, agora)].push(j);
-    return { grupos: porGrupo, total: restantes.length, vivos: porGrupo[0].length };
-  }, [jogos, agora]);
+    return { grupos: porGrupo, total: restantes.length, vivos: porGrupo[0].length, todos };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jogos, agora, filtro]);
+  const esportes = useMemo(() => esportesDos(todos, campos), [todos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const campeonatos = useMemo(() => campeonatosDos(todos, campos, filtro), [todos, filtro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const abrir = useCallback((j: Jogo) => {
     if (!j.canal) return;
@@ -197,7 +211,28 @@ export function EventsModal({ onClose, onWatch }: EventsModalProps) {
           {erro && jogos === null && (
             <div className="events-error">Não deu para carregar a agenda agora. Tentando de novo em um minuto.</div>
           )}
-          {jogos !== null && total === 0 && (
+          {todos.length > 0 && (esportes.length > 1 || filtro.esporte) && (
+            <div className="events-filtro" role="group" aria-label="Filtrar por esporte">
+              <span className="events-filtro-rotulo">Esporte</span>
+              <button className={!filtro.esporte ? 'ativo' : ''} onClick={() => mudarFiltro(null, undefined)}>Todos</button>
+              {esportes.map(([e, n]) => (
+                <button key={e} className={filtro.esporte === e ? 'ativo' : ''} onClick={() => mudarFiltro(e, undefined)}>{e} ({n})</button>
+              ))}
+            </div>
+          )}
+          {todos.length > 0 && (campeonatos.length > 1 || filtro.campeonato) && (
+            <div className="events-filtro" role="group" aria-label="Filtrar por campeonato">
+              <span className="events-filtro-rotulo">Campeonato</span>
+              <button className={!filtro.campeonato ? 'ativo' : ''} onClick={() => mudarFiltro(undefined, null)}>Todos</button>
+              {campeonatos.map(([c, n]) => (
+                <button key={c} className={filtro.campeonato === c ? 'ativo' : ''} onClick={() => mudarFiltro(undefined, c)}>{c} ({n})</button>
+              ))}
+            </div>
+          )}
+          {jogos !== null && todos.length > 0 && total === 0 && (
+            <div className="events-empty">Nenhum jogo neste filtro.</div>
+          )}
+          {jogos !== null && todos.length === 0 && (
             <div className="events-empty">
               {linkCanais()
                 ? 'Nenhum jogo nos canais da lista agora. A agenda se atualiza sozinha.'

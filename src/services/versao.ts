@@ -44,6 +44,7 @@ const PLATAFORMA_DO_ARQUIVO: Record<string, Plataforma> = {
   'SaimoTV.apk': 'tvbox',
   'SaimoCell.apk': 'celular',
   'SaimoTV.dmg': 'mac',
+  'SaimoTV-Windows-Instalador.exe': 'windows',
   'SaimoTV-Windows.zip': 'windows',
   'SaimoTV-Samsung.wgt': 'tizen',
   'SaimoTV-LG.ipk': 'webos',
