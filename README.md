@@ -110,7 +110,7 @@ US$ 5 inclui 10 milhões por mês). Para gastar menos:
 - O player mostra "Este canal toca mais leve no app grátis" quando o canal passa
   pelo proxy (some por 7 dias ao fechar): os apps tocam direto, sem proxy.
 - Telemetria e contagem de online estão desligadas (`/telemetria.json` com 0%).
-- Espelhos `saimo-tv2` e `saimo-tv-f2w` (mesma conta): `scripts/publicar_site.sh`.
+- Publicação: `scripts/publicar_site.sh` (só o projeto `saimo-tv`; os espelhos `saimo-tv2` e `saimo-tv-f2w` não existem mais).
 
 ---
 
