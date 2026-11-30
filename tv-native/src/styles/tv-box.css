@@ -325,8 +325,8 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-conta-qr { flex: none; width: 320px; height: 320px; padding: 10px; border-radius: 18px; background: #fff; }
 .tv-conta-qr:empty { background: rgba(255,255,255,.08); }
 .tv-conta-qr svg { width: 100%; height: 100%; display: block; }
-.tv-conta-texto { max-width: 900px; }
-.tv-conta-codigo { margin: 24px 0 8px; font-size: 64px; font-weight: 800; letter-spacing: 10px; color: #2dd4bf; }
+.tv-conta-texto { max-width: 900px; min-width: 0; flex: 1 1 auto; }
+.tv-conta-codigo { margin: 24px 0 8px; font-size: 64px; font-weight: 800; letter-spacing: 8px; color: #2dd4bf; white-space: nowrap; overflow: hidden; max-width: 100%; }
 .tv-conta .tv-perfis-acoes { margin-top: 30px; }
 .tv-conta .tv-btn { margin-right: 16px; }
 .tv-conta-dica { margin-top: 26px; opacity: .6; font-size: 22px; }
@@ -359,7 +359,7 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-boasvindas .tv-conta-texto { max-width: 480px; }
 .tv-boasvindas .tv-conta .tv-perfis-titulo { display: none; }
 .tv-boasvindas .tv-conta .tv-perfis-sub { font-size: 24px; line-height: 32px; margin-top: 0; }
-.tv-boasvindas .tv-conta-codigo { font-size: 46px; letter-spacing: 7px; margin: 12px 0 4px; }
+.tv-boasvindas .tv-conta-codigo { font-size: 46px; letter-spacing: 5px; margin: 12px 0 4px; }
 .tv-boasvindas .tv-conta-texto [data-acao="voltar"] { display: none; }
 .tv-boasvindas .tv-conta .tv-btn { height: 70px; font-size: 26px; padding: 0 30px; margin-top: 14px; }
 .tv-boasvindas .tv-conta.logada { align-items: stretch; text-align: left; }

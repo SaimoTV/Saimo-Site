@@ -102,6 +102,7 @@ export function caixaDaConta(fechar: () => void): HTMLElement {
     if (!aberta()) return;
     if (pedido) {
       codigo.textContent = pedido.codigo;
+      encaixar(codigo);
       qr.innerHTML = buildQrSvg(pedido.url, 300);
       situacao.textContent = 'Esperando o celular…';
       while (aberta() && Date.now() < pedido.expiraEm) {
@@ -235,4 +236,24 @@ function caixaRecuperar(fechar: () => void, emailInicial: string, voltar: () => 
   caixa.querySelector('[data-acao="voltar"]')!.addEventListener('click', voltar);
   setTimeout(() => SpatialNav.focus(email.value ? enviar : email), 50);
   return caixa;
+}
+
+
+/**
+ * O código numa linha só, inteiro: encolhe a letra até caber na largura que sobra
+ * ao lado do QR (a fonte das TVs é mais larga que a do navegador e o código cortava).
+ */
+function encaixar(el: HTMLElement): void {
+  el.style.fontSize = '';
+  el.style.letterSpacing = '';
+  requestAnimationFrame(() => {
+    let tamanho = parseFloat(getComputedStyle(el).fontSize) || 64;
+    let espaco = parseFloat(getComputedStyle(el).letterSpacing) || 0;
+    for (let i = 0; i < 40 && el.scrollWidth > el.clientWidth + 1 && tamanho > 22; i++) {
+      tamanho -= 2;
+      espaco = Math.max(0, espaco - 0.5);
+      el.style.fontSize = `${tamanho}px`;
+      el.style.letterSpacing = `${espaco}px`;
+    }
+  });
 }
