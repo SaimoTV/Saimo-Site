@@ -38,7 +38,7 @@ export interface Adaptador {
   juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil>): void;
   listas?(): Obj | undefined;
   aplicarListas?(l: Obj): Promise<void>;
-  addons?(): { addons?: Obj[]; debrid?: Obj };
+  addons?(): { addons?: Obj[]; addonsRemovidos?: Obj[]; debrid?: Obj };
   aplicarAddons?(pacote: Obj): void;
   /** Avisa as telas que os dados mudaram (o site recarrega o que mostra). */
   avisarTelas?(): void;
@@ -223,6 +223,7 @@ export function montarPacote(a: Adaptador): Obj {
     perfisRemovidos: removidos(),
     ...(listas ? { listas } : {}),
     ...(Array.isArray(extras.addons) ? { addons: extras.addons } : {}),
+    ...(Array.isArray(extras.addonsRemovidos) ? { addonsRemovidos: extras.addonsRemovidos } : {}),
     ...(extras.debrid ? { debrid: extras.debrid } : {}),
   };
 }
@@ -244,7 +245,7 @@ export function aplicarPacote(a: Adaptador, p: Obj): void {
   }
   // Listas novas são baixadas em segundo plano: uma lista lenta ou fora do ar não segura o resto.
   if (p.listas && a.aplicarListas) void a.aplicarListas(p.listas).catch(() => { /* lista fora do ar: segue */ });
-  if ((Array.isArray(p.addons) || p.debrid) && a.aplicarAddons) { try { a.aplicarAddons(p); } catch { /* mantém os daqui */ } }
+  if ((Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos) || p.debrid) && a.aplicarAddons) { try { a.aplicarAddons(p); } catch { /* mantém os daqui */ } }
   a.avisarTelas?.();
 }
 

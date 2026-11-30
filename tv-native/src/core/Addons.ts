@@ -30,6 +30,7 @@ import {
   fetchTmdbSeriesSeasonsCount,
   installAddonRecordFromUrl,
   loadAddonsFromStorage,
+  anotarAddonRemovido,
   loadDebridFromStorage,
   resolveImdbToTmdb,
   resolveTmdbToImdb,
@@ -201,7 +202,10 @@ export class Addons {
   }
 
   static remove(id: string): AddonRecord[] {
-    const next = loadAddonsFromStorage().filter((a) => a.id !== id);
+    const antes = loadAddonsFromStorage();
+    const saindo = antes.find((a) => a.id === id);
+    if (saindo) anotarAddonRemovido(saindo);
+    const next = antes.filter((a) => a.id !== id);
     saveAddonsToStorage(next);
     State.emit('addons-changed', next);
     return next;

@@ -27,6 +27,8 @@ export class WebOSPlayer implements TVPlayerInstance {
   private triedNative = false;
   private handlingFailure = false;
   private playGen = 0;
+  /** "Continuar de onde parou": o pedido chega antes de o vídeo ter metadados e seria perdido. */
+  private pendingSeek: number | null = null;
 
   constructor(videoElement: HTMLVideoElement, events: PlayerEvents) {
     this.video = videoElement;
@@ -45,6 +47,16 @@ export class WebOSPlayer implements TVPlayerInstance {
 
     this.video.addEventListener('playing', () => {
       this.events.onBuffering?.(false);
+      // O hls.js pode recolocar o vídeo no início ao começar a carregar: confere uma vez.
+      if (this.pendingSeek !== null) {
+        const alvo = this.pendingSeek;
+        this.pendingSeek = null;
+        if (Math.abs(this.video.currentTime - alvo) > 3) this.video.currentTime = alvo;
+      }
+    });
+
+    this.video.addEventListener('loadedmetadata', () => {
+      if (this.pendingSeek !== null) this.video.currentTime = Math.min(this.pendingSeek, this.video.duration || this.pendingSeek);
     });
 
     this.video.addEventListener('ended', () => {
@@ -171,6 +183,7 @@ export class WebOSPlayer implements TVPlayerInstance {
     this.stop();
     const gen = ++this.playGen;
     this.currentSource = source;
+    this.pendingSeek = null;
     this.triedHlsFallback = false;
     this.triedNative = false;
     this.handlingFailure = false;
@@ -225,6 +238,8 @@ export class WebOSPlayer implements TVPlayerInstance {
   }
 
   seek(seconds: number) {
+    if (this.video.readyState < 1) { this.pendingSeek = seconds; return; }
+    this.pendingSeek = null;
     this.video.currentTime = Math.max(0, Math.min(seconds, this.video.duration || seconds));
   }
 

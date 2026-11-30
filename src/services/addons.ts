@@ -45,6 +45,7 @@ import {
   resolveImdbToTmdb,
   resolveTmdbToImdb,
   saveAddonsToStorage,
+  anotarAddonRemovido,
   searchAddonsCatalogs,
   searchTmdbMulti,
   testAddonRecord,
@@ -157,6 +158,8 @@ export function toggleAddon(id: string): void {
 }
 
 export function removeAddon(id: string): void {
+  const saindo = snapshotAddons.find((a) => a.id === id);
+  if (saindo) anotarAddonRemovido(saindo);
   const next = snapshotAddons.filter((a) => a.id !== id).map((a, idx) => ({ ...a, order: idx }));
   atualizarSnapshot(next);
 }

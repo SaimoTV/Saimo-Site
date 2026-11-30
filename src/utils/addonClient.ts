@@ -122,6 +122,51 @@ export function saveAddonsToStorage(addons: AddonRecord[]): void {
   }
 }
 
+// MARK: - Add-ons removidos (a sincronia da conta não pode trazer de volta o que se tirou)
+
+const SAIMO_ADDONS_REMOVIDOS_KEY = 'saimo_addons_removidos_v1';
+const VIDA_REMOCAO_ADDON = 180 * 24 * 3600_000;
+
+interface AddonRemovido { url: string; em: number }
+
+const chaveAddon = (url: string): string => (url || '').trim().toLowerCase();
+
+export function lerAddonsRemovidos(): AddonRemovido[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const parsed = JSON.parse(localStorage.getItem(SAIMO_ADDONS_REMOVIDOS_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    const limite = Date.now() - VIDA_REMOCAO_ADDON;
+    return parsed.filter((r): r is AddonRemovido => Boolean(r && typeof r.url === 'string' && Number(r.em) > limite));
+  } catch {
+    return [];
+  }
+}
+
+function gravarAddonsRemovidos(lista: AddonRemovido[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(SAIMO_ADDONS_REMOVIDOS_KEY, JSON.stringify(lista.slice(0, 300)));
+  } catch { /* armazenamento indisponível */ }
+}
+
+/** Junta ao registro daqui (vale o `em` maior). Devolve endereço -> quando. */
+function juntarAddonsRemovidos(novos: AddonRemovido[]): Map<string, number> {
+  const mapa = new Map<string, number>();
+  for (const r of [...lerAddonsRemovidos(), ...novos]) {
+    const k = chaveAddon(r.url);
+    const em = Number(r.em) || 0;
+    if (k && em > (mapa.get(k) || 0)) mapa.set(k, em);
+  }
+  gravarAddonsRemovidos([...mapa].map(([url, em]) => ({ url, em })));
+  return mapa;
+}
+
+/** Chame ao remover um add-on à mão. */
+export function anotarAddonRemovido(addon: { manifestUrl?: string; baseUrl?: string }): void {
+  const url = addon.manifestUrl || addon.baseUrl || '';
+  if (url) juntarAddonsRemovidos([{ url, em: Date.now() }]);
+}
+
 export function loadDebridFromStorage(): DebridAccountConfig[] {
   try {
     if (typeof localStorage === 'undefined') return [];
@@ -740,9 +785,28 @@ export function applyConnectDadosPayload(dados: unknown, aoHidratar?: () => void
   addonsUpdated: number;
   debridUpdated: number;
 } {
-  const currentAddons = loadAddonsFromStorage();
+  let currentAddons = loadAddonsFromStorage();
   const currentDebrid = loadDebridFromStorage();
-  const merged = applyDadosSyncMerge(currentAddons, currentDebrid, dados);
+  let dadosFiltrados = dados;
+  const recebidos = dados && typeof dados === 'object' ? (dados as { addonsRemovidos?: unknown }).addonsRemovidos : undefined;
+  const fora = juntarAddonsRemovidos(Array.isArray(recebidos) ? (recebidos as AddonRemovido[]) : []);
+  if (fora.size > 0) {
+    // O que foi removido (aqui ou em outro aparelho) depois de entrar não volta.
+    const quandoFoi = (a: AddonRecord) => fora.get(chaveAddon(a.manifestUrl)) ?? fora.get(chaveAddon(a.baseUrl)) ?? 0;
+    const sobram = currentAddons.filter((a) => quandoFoi(a) < (a.addedAt || 0));
+    if (sobram.length !== currentAddons.length) { saveAddonsToStorage(sobram); currentAddons = sobram; }
+    const d = dados as { addons?: Array<{ manifestUrl?: string; transportUrl?: string; baseUrl?: string; url?: string; addedAt?: number; adicionadoEm?: number }> };
+    if (d && Array.isArray(d.addons)) {
+      dadosFiltrados = {
+        ...(dados as object),
+        addons: d.addons.filter((x) => {
+          const u = x.manifestUrl || x.transportUrl || x.baseUrl || x.url || '';
+          return (fora.get(chaveAddon(u)) ?? 0) < Math.max(x.addedAt || 0, x.adicionadoEm || 0);
+        }),
+      };
+    }
+  }
+  const merged = applyDadosSyncMerge(currentAddons, currentDebrid, dadosFiltrados);
   if (merged.addonsUpdated > 0) saveAddonsToStorage(merged.addons);
   if (merged.debridUpdated > 0) saveDebridToStorage(merged.debrid);
   if (merged.pendentes.length > 0) void hidratarPendentes(merged.pendentes, aoHidratar);
@@ -785,5 +849,8 @@ async function hidratarPendentes(
 }
 
 export function exportConnectDadosPayload(): DadosSyncPayload {
-  return buildDadosSyncExport(loadAddonsFromStorage(), loadDebridFromStorage());
+  const payload = buildDadosSyncExport(loadAddonsFromStorage(), loadDebridFromStorage());
+  const removidos = lerAddonsRemovidos();
+  if (removidos.length > 0) payload.addonsRemovidos = removidos;
+  return payload;
 }

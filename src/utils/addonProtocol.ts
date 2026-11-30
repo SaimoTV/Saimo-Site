@@ -175,6 +175,8 @@ export interface DadosSyncPayload {
   filmes?: unknown;
   minhasListas?: unknown;
   addons?: DadosSyncAddonInput[];
+  /** Add-ons removidos ({url, em}): só voltam se adicionados depois. */
+  addonsRemovidos?: Array<{ url: string; em: number }>;
   debrid?: Array<Partial<DebridAccountConfig>>;
 }
 
