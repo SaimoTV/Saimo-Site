@@ -111,6 +111,7 @@ US$ 5 inclui 10 milhões por mês). Para gastar menos:
   pelo proxy (some por 7 dias ao fechar): os apps tocam direto, sem proxy.
 - Telemetria e contagem de online estão desligadas (`/telemetria.json` com 0%).
 - Publicação: `scripts/publicar_site.sh` (só o projeto `saimo-tv`; os espelhos `saimo-tv2` e `saimo-tv-f2w` não existem mais).
+- Página inicial no celular (`/` e `/sobre`): o menu do cabeçalho tem "Abrir no navegador" (o botão do cabeçalho some abaixo de 760 px); a coluna do herói é `minmax(0, 1fr)` para o texto não vazar, e um aviso no topo da página (como o do Discord) fica abaixo do cabeçalho fixo, sem cobrir o logo e o menu.
 
 ---
 

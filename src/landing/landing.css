@@ -663,3 +663,20 @@ body:has(.landing) nav.navegacao-mobile, body:has(.legal) nav.navegacao-mobile {
 .comunidade-cartao.grande { padding: 24px 26px; }
 .comunidade-cartao.grande strong { font-size: 19px; }
 .comunidade-texto { max-width: 760px; color: var(--suave, rgba(255,255,255,0.75)); font-size: 17px; line-height: 1.6; }
+
+/* ── Celular: o topo da página cabe na tela e o cabeçalho aparece ──
+   - A coluna do herói não pode crescer com o conteúdo (1fr tem mínimo "auto"):
+     o bloco de números ao vivo herdava o width:max-content do selo .ao-vivo e
+     empurrava o texto todo para fora (672 px numa tela de 375).
+   - O aviso do Discord fica no topo da página e cobria o cabeçalho fixo (logo e
+     menu, o caminho para o início): ele passa para baixo do cabeçalho e ganha
+     espaço para ele, e o herói desconta a altura que o aviso já ocupa. */
+.heroi-conteudo > * { min-width: 0; }
+div.ao-vivo { width: auto; }
+@media (max-width: 1020px) { .heroi-conteudo { grid-template-columns: minmax(0, 1fr); } }
+.landing > .banner-discord-aviso { z-index: 40; padding-top: 82px; }
+.landing:has(> .banner-discord-aviso) .lp-heroi { padding-top: 64px; }
+.cab-nav-app { display: none; }
+@media (max-width: 760px) {
+  .cab-nav a.cab-nav-app { display: block; margin-top: 8px; text-align: center; color: #0b0e14; background: var(--acc, #4FE3D0); font-weight: 700; }
+}

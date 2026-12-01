@@ -54,6 +54,9 @@ export function Cabecalho({ ancoras = false }: { ancoras?: boolean }) {
             </>
           )}
           <Link to="/app" onClick={fechar}>Baixar</Link>
+          {/* No celular o botão "Abrir no navegador" do cabeçalho some: o caminho
+              para o app (a tela inicial) fica no menu. */}
+          <a href="/home" className="cab-nav-app" onClick={(e) => { e.preventDefault(); fechar(); abrirWeb(); }}>Abrir no navegador</a>
         </nav>
         <button type="button" className="botao botao-principal cab-cta" onClick={abrirWeb}>Abrir no navegador</button>
         <button type="button" className="cab-menu" aria-label="Menu" aria-expanded={aberto} onClick={() => setAberto(!aberto)}><i /><i /><i /></button>
