@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 /**
  * Menu Global do Topo do Saimo TV.
  * Abas: Buscar, Início, Ao Vivo, Eventos, On Demand, Favoritos, Rádios, Extras, Ajustes + Relógio.
@@ -47,7 +48,7 @@ export class MenuGlobal {
   private renderTabs() {
     this.tabsContainer.innerHTML = '';
 
-    const tabs: { id: MenuTab; label: string; icon: string; screen: any }[] = [
+    const todas: { id: MenuTab; label: string; icon: string; screen: any }[] = [
       { id: 'buscar', label: 'Buscar', icon: 'search', screen: 'search' },
       { id: 'inicio', label: 'Início', icon: 'home', screen: 'home' },
       { id: 'ao_vivo', label: 'Ao vivo', icon: 'live_tv', screen: 'live' },
@@ -59,6 +60,8 @@ export class MenuGlobal {
       { id: 'perfil', label: '', icon: '', screen: 'perfis' },
       { id: 'ajustes', label: '', icon: 'settings', screen: 'settings' },
     ];
+    // Versão das lojas: sem Eventos e sem Apoie.
+    const tabs = todas.filter((t) => !(LOJA && (t.id === 'eventos' || t.id === 'apoie')));
 
     if (State.unlockedExtras) {
       tabs.splice(6, 0, { id: 'extras', label: 'Extras', icon: 'more', screen: 'ondemand' });

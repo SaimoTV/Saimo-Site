@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 /**
  * Tela Inicial (HomeScreen) - 100% Idêntica ao TV Box (EscolhaActivity.kt).
  * Renderiza:
@@ -51,14 +52,16 @@ export class HomeScreen {
     this.boasVindas.className = 'tv-boas-vindas hidden';
     this.boasVindas.innerHTML = `
       <div class="tv-boas-vindas-t">Bem-vindo ao Saimo!</div>
-      <div class="tv-boas-vindas-p">Para começar, adicione uma lista M3U / Xtream em Minhas listas ou configure Addons (Stremio) + Debrid em Ajustes.</div>
+      <div class="tv-boas-vindas-p">${LOJA
+        ? 'O Saimo é um player: para começar, adicione a sua lista M3U ou uma lista com usuário e senha (Xtream) em Minhas listas.'
+        : 'Para começar, adicione uma lista M3U / Xtream em Minhas listas ou configure Addons (Stremio) + Debrid em Ajustes.'}</div>
       <div style="display:flex;align-items:center;justify-content:center">
         <div id="bv-add" class="tv-btn nav-focusable" data-nav="true">Adicionar lista</div>
-        <div id="bv-addons" class="tv-btn nav-focusable" data-nav="true" style="margin-left:16px">Configurar Addons</div>
+        ${LOJA ? '' : '<div id="bv-addons" class="tv-btn nav-focusable" data-nav="true" style="margin-left:16px">Configurar Addons</div>'}
       </div>
     `;
     this.boasVindas.querySelector('#bv-add')!.addEventListener('click', () => State.setScreen('minhas'));
-    this.boasVindas.querySelector('#bv-addons')!.addEventListener('click', () => State.setScreen('addons'));
+    this.boasVindas.querySelector('#bv-addons')?.addEventListener('click', () => State.setScreen('addons'));
     this.element.appendChild(this.boasVindas);
 
     State.on('addons-changed', () => {

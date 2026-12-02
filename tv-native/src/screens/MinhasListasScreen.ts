@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 /** Ajustes > Minhas listas: adicionar pelo link e cuidar das listas guardadas. */
 
 import { SpatialNav } from '../core/SpatialNav';
@@ -27,13 +28,13 @@ export class MinhasListasScreen {
       <div id="ml-add" class="tv-btn nav-focusable" data-nav="true">Adicionar lista</div>
       <div id="ml-aviso" class="tv-minhas-aviso"></div>
       <div id="ml-corpo"></div>
-      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do Saimo (opcional)</div>
+${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do Saimo (opcional)</div>
       <div class="tv-minhas-ajuda">Para quem tem uma lista no formato do Saimo: o endereço da lista de canais e o da lista de filmes e séries.</div>
       <input id="ml-url-canais" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Endereço da lista de canais" />
       <input id="ml-url-filmes" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Endereço da lista de filmes e séries" />
-      <div id="ml-url-salvar" class="tv-btn nav-focusable" data-nav="true">Salvar endereços</div>
+      <div id="ml-url-salvar" class="tv-btn nav-focusable" data-nav="true">Salvar endereços</div>`}
     `;
-    this.element.querySelector('#ml-url-salvar')!.addEventListener('click', () => this.salvarEnderecos());
+    this.element.querySelector('#ml-url-salvar')?.addEventListener('click', () => this.salvarEnderecos());
     this.corpo = this.element.querySelector('#ml-corpo')!;
     this.aviso = this.element.querySelector('#ml-aviso')!;
     this.element.querySelector('#ml-add')!.addEventListener('click', () => this.adicionar());
@@ -58,8 +59,10 @@ export class MinhasListasScreen {
   enter() {
     this.element.classList.remove('hidden');
     this.aviso.textContent = '';
-    this.element.querySelector<HTMLInputElement>('#ml-url-canais')!.value = Api.enderecoSaimo('canais');
-    this.element.querySelector<HTMLInputElement>('#ml-url-filmes')!.value = Api.enderecoSaimo('filmes');
+    const urlCanais = this.element.querySelector<HTMLInputElement>('#ml-url-canais');
+    const urlFilmes = this.element.querySelector<HTMLInputElement>('#ml-url-filmes');
+    if (urlCanais) urlCanais.value = Api.enderecoSaimo('canais');
+    if (urlFilmes) urlFilmes.value = Api.enderecoSaimo('filmes');
     this.desenhar();
     SpatialNav.focus(this.element.querySelector<HTMLElement>('#ml-link'));
   }

@@ -7,6 +7,7 @@ import { ehKids, IDADE_MAXIMA_KIDS } from '../../../src/perfis/kids';
 
 import { Storage } from './Storage';
 import { MinhasListas } from './MinhasListas';
+import { LOJA } from '../loja';
 import { Addons, TvAddonStreamOption } from './Addons';
 import { resolveImdbToTmdb } from '../../../src/utils/addonClient';
 import { normalise } from '../../../src/utils/nomes';
@@ -159,6 +160,7 @@ export class Api {
 
   /** O endereço (no formato do Saimo) que a pessoa informou, ou '' se não há. */
   static enderecoSaimo(type: 'canais' | 'filmes'): string {
+    if (LOJA) return '';
     const prefs = Storage.getPrefs();
     return ((type === 'canais' ? prefs.urlCanais : prefs.urlFilmes) || '').trim();
   }

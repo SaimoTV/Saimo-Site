@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 /** Versão do app (package.json), posta pelo vite.config.ts no build. */
 declare const __VERSAO_APP__: string;
 
@@ -179,7 +180,7 @@ export class SettingsScreen {
       { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao abrir, atraso do ao vivo, áudio, abertura e próximo episódio' },
       { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição' },
       { id: 'aparencia', nome: 'Aparência e acessibilidade', sobre: 'Tamanho do texto e do menu, negrito, contraste, foco, cores e brilho' },
-      { id: 'listas', nome: 'Listas e fontes', sobre: 'Minhas listas, addons e Debrid' },
+      { id: 'listas', nome: 'Listas e fontes', sobre: LOJA ? 'Minhas listas' : 'Minhas listas, addons e Debrid' },
       { id: 'perfis', nome: 'Perfis e estatísticas', sobre: 'Trocar e criar perfis, seu tempo e episódios novos' },
       { id: 'sistema', nome: 'Sistema', sobre: 'Limpezas, versão e dados do aparelho' },
       { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', ocultoKids: true },
@@ -232,7 +233,7 @@ export class SettingsScreen {
     const resumoAddons = total === 0 && deb === 0
       ? 'Nenhum instalado (protocolo Stremio + Debrid)'
       : `${ativos}/${total} ativo(s)${deb > 0 ? ` · ${deb} Debrid` : ''}`;
-    addOption('addons', 'Addons & Debrid', resumoAddons, () => State.setScreen('addons'));
+    if (!LOJA) addOption('addons', 'Addons & Debrid', resumoAddons, () => State.setScreen('addons'));
 
     }
 

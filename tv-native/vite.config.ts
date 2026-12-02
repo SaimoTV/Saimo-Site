@@ -52,7 +52,9 @@ export default defineConfig({
   root: '.',
   base: './',
   define: {
-    __VERSAO_APP__: JSON.stringify(versao)
+    __VERSAO_APP__: JSON.stringify(versao),
+    // Versão das lojas oficiais (src/loja.ts): SAIMO_LOJA=1 no build.
+    __LOJA__: JSON.stringify(process.env.SAIMO_LOJA === '1'),
   },
   build: {
     outDir: 'dist',

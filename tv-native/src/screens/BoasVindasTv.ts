@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 /**
  * Primeira tela para quem ainda não entrou numa conta: à esquerda entrar ou
  * criar a conta, à direita seguir sem login. A conta é opcional. Quem escolhe
@@ -27,7 +28,7 @@ export function mostrarBoasVindas(aoTerminar: () => void): void {
         <div class="tv-perfis-titulo">Entrar ou criar conta</div>
         <div class="tv-boasvindas-porque">Por que criar uma conta?</div>
         <ul>
-          <li>Perfis, favoritos, listas e addons guardados e em qualquer aparelho.</li>
+          <li>${LOJA ? 'Perfis, favoritos e listas guardados e em qualquer aparelho.' : 'Perfis, favoritos, listas e addons guardados e em qualquer aparelho.'}</li>
           <li>Continue de onde parou no celular, na TV e no computador.</li>
           <li>Trocou de aparelho ou reinstalou? Nada se perde.</li>
         </ul>

@@ -1,3 +1,4 @@
+import { LOJA } from '../loja';
 import { ehKids } from '../../../src/perfis/kids';
 /**
  * Gerenciador de Addons (protocolo Stremio) e Debrid client-side no motor Smart TV nativo.
@@ -169,7 +170,7 @@ export class Addons {
 
   static enabledList(): AddonRecord[] {
     // Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
-    if (ehKids()) return [];
+    if (ehKids() || LOJA) return [];
     return loadAddonsFromStorage().filter((a) => a.enabled);
   }
 

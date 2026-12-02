@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 
 VERSAO="$(python3 -c "import json;print(json.load(open('package.json'))['version'])")"
 SAIDA="build/tv"
+# --loja: versão das lojas oficiais (Samsung Apps TV, LG Content Store), sem
+# endereços do Saimo, addons, Eventos, Apoie e aviso de versão (tv-native/src/loja.ts).
+# Sai em build/tv-loja, com os mesmos nomes de arquivo.
+if [ "${1:-}" = "--loja" ]; then
+  export SAIMO_LOJA=1
+  SAIDA="build/tv-loja"
+fi
 rm -rf "$SAIDA"; mkdir -p "$SAIDA"
 
 echo "==> Compilando motor nativo Smart TV (tv-native)..."
