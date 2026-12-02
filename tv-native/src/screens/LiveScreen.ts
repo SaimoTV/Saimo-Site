@@ -386,6 +386,13 @@ export class LiveScreen {
         return;
       }
     }
+    // Canal cujas fontes só abrem com Referer (cdn8embed, embedcanais...): o
+    // player da Samsung e da LG não manda esse cabeçalho, então não é o canal
+    // que está fora do ar. Diz onde ele abre (49 canais em 01/12/2026).
+    if (canal.variants.every((v) => !!v.referer)) {
+      this.zapHud.aviso('Este canal não abre na TV Samsung/LG: a fonte exige um acesso que a TV não consegue fazer. Assista no TV Box, no celular ou no computador.', 10);
+      return;
+    }
     this.zapHud.aviso(total > 1
       ? 'Nenhuma fonte deste canal abriu agora. Tente de novo em alguns minutos.'
       : 'Este canal está fora do ar agora. Tente de novo em alguns minutos.');
