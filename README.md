@@ -165,6 +165,8 @@ Custo e remoções (3.3.3): o QR para de perguntar quando o código vence ("Gera
 
 Samsung/LG (`tv-native/src/core/ContaTv.ts`, desde a 3.3.11): filme vai como filme (antes ia com T1:E1 e virava série), série com os números de verdade, favoritos com tipo e ano (`saimo_tv_fav_vod_info`), letra pela regra do acervo e as remoções (`saimo-remocoes`, anotadas em `Storage.removeProgress` e nos dois favoritar) indo e voltando; o Início refaz o "Continuar" quando a sincronia termina. No site, o item sem ano casa com o de mesmo título.
 
+Samsung/LG, Continuar pelo add-on: o progresso (`VODProgress`) guarda os ids do add-on (tmdbId, imdbId, addonMetaId kitsu:…) e a fonte que tocou (add-on, grupo, link); o Início devolve os ids à ficha e o player começa pela mesma fonte.
+
 ## Ajustes da 3.3.4
 
 - **LG**: a TV mandava as setas como "voltar/avançar" de mídia (Media Session) e o filme andava mesmo com o foco nos botões (legendas, episódios): agora só vale sem botão em foco, e seta que o app não usou não chega ao vídeo. No ao vivo, a mesma ação vira a seta (abre a lista); com o ponteiro do Magic Remote deixando os controles à vista, sem botão em foco vale o padrão (esquerda/direita/OK abrem a lista, cima/baixo trocam de canal).

@@ -11,7 +11,7 @@ import { resolverDinamica } from '../core/Dinamica';
 import { State } from '../core/State';
 import { marcarAssistido, somarTempo } from '../../../src/services/assistidos';
 import { estiloAtual } from '../../../src/plataforma/legendaEstilo';
-import { Storage } from '../core/Storage';
+import { Storage, VODProgress } from '../core/Storage';
 import { Api } from '../core/Api';
 import {
   Addons,
@@ -198,6 +198,17 @@ export class PlayerScreen {
         vod.addonStreams = addonOpts;
       }
       this.buildActiveSources(vod.sources || [], addonOpts);
+    }
+
+    // Retomada de algo visto por um add-on: começa pela mesma fonte (mesmo
+    // link; senão o mesmo grupo do add-on; senão o mesmo add-on).
+    const salvo = Storage.getProgress(vod.title)?.addonFonte;
+    if (salvo && State.currentVariantIndex === 0 && !this.userPickedVariantExplicitly && !this.preferredBingeGroup) {
+      const ops = this.activeSourceOptions;
+      let i = ops.findIndex((o) => !!o && o.url === salvo.url);
+      if (i < 0 && salvo.binge) i = ops.findIndex((o) => !!o && o.bingeGroup === salvo.binge);
+      if (i < 0) i = ops.findIndex((o) => !!o && o.addonName === salvo.addon);
+      if (i >= 0) State.currentVariantIndex = i;
     }
 
     if (vod.isSeries && this.preferredBingeGroup && State.currentVariantIndex === 0 && !this.userPickedVariantExplicitly) {
@@ -459,7 +470,24 @@ export class PlayerScreen {
       ...(vod.isSeries ? { season: temporada, episode: episodio } : {}),
       tipo: vod.isSeries ? 's' : 'f',
       ...(vod.year ? { ano: String(vod.year) } : {}),
+      ...this.dadosDoAddon(),
     });
+  }
+
+  /** Ids e fonte do add-on, quando o que toca veio de um (para o Continuar voltar a ele). */
+  private dadosDoAddon(): Partial<VODProgress> {
+    const vod = State.currentVOD;
+    if (!vod) return {};
+    const idx = Math.min(State.currentVariantIndex, this.activeSources.length - 1);
+    const opt = this.activeSourceOptions[idx] || null;
+    const ids: Partial<VODProgress> = {
+      ...(vod.tmdbId ? { tmdbId: vod.tmdbId } : {}),
+      ...(vod.imdbId ? { imdbId: vod.imdbId } : {}),
+      ...(vod.addonMetaId ? { addonMetaId: vod.addonMetaId } : {}),
+      ...(vod.addonType ? { addonType: vod.addonType } : {}),
+    };
+    if (!opt) return ids;
+    return { ...ids, addonFonte: { addon: opt.addonName, binge: opt.bingeGroup, url: opt.url } };
   }
 
   /** Temporada e episódio de verdade (números do acervo) do que está tocando. */

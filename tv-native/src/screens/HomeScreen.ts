@@ -180,6 +180,12 @@ export class HomeScreen {
             sources: p.url ? [p.url] : undefined,
           };
         }
+        // Visto por um add-on: os ids dele voltam (sem eles o anime do kitsu
+        // ou o título só do add-on não achava mais as fontes).
+        if (p.tmdbId && !vod.tmdbId) vod.tmdbId = p.tmdbId;
+        if (p.imdbId && !vod.imdbId) vod.imdbId = p.imdbId;
+        if (p.addonMetaId && !vod.addonMetaId) vod.addonMetaId = p.addonMetaId;
+        if (p.addonType && !vod.addonType) vod.addonType = p.addonType;
         State.setScreen('ficha', { vod });
       },
       onFocus: () => {

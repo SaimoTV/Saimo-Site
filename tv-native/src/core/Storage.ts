@@ -40,6 +40,15 @@ export interface VODProgress {
   tipo?: 'f' | 's';
   ano?: string;
   letra?: string;
+  /**
+   * Visto por um add-on: os ids dele (kitsu:…, tt…) e qual fonte tocou, para
+   * o "Continuar assistindo" voltar ao mesmo add-on e ao mesmo link.
+   */
+  tmdbId?: number;
+  imdbId?: string;
+  addonMetaId?: string;
+  addonType?: 'movie' | 'series';
+  addonFonte?: { addon: string; binge?: string; url: string };
 }
 
 export interface TVPreferences {
