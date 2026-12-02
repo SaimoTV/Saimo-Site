@@ -366,7 +366,9 @@ export class SettingsScreen {
       'Executar Limpeza',
       () => {
         localStorage.removeItem('saimo_tv_vod_progress');
-        alert('Histórico de reprodução limpo com sucesso.');
+        // Sem alert(): a Samsung reprova o uso na revisão. O aviso fica no próprio item.
+        const valor = this.element.querySelector('#setting-limpar-progresso .tv-settings-item-value');
+        if (valor) valor.textContent = 'Histórico limpo';
       }
     );
 
