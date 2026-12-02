@@ -178,12 +178,30 @@ export class Api {
   }
 
   // ===== CANAIS AO VIVO =====
+
+  /**
+   * Só o que a TV consegue abrir. A fonte que exige Referer (cdn8embed,
+   * embedcanais…) não abre na Samsung nem na LG: o player delas não manda esse
+   * cabeçalho e o app, sendo uma página, não pode montar um proxy local como o
+   * celular faz. Essas fontes saem; o canal que só tinha delas sai da lista.
+   * Os números ficam os de sempre (os mesmos dos outros apps).
+   */
+  static soOQueATvAbre(canais: Channel[]): Channel[] {
+    const saida: Channel[] = [];
+    for (const c of canais) {
+      const abre = (c.variants || []).filter((v) => !v.referer);
+      if (abre.length === 0) continue;
+      saida.push(abre.length === c.variants.length ? c : { ...c, variants: abre });
+    }
+    return saida;
+  }
+
   static getCachedChannelsSync(): Channel[] {
     if (this.channelsCache.length > 0) return this.channelsCache;
     const cached = Storage.getCachedChannels();
     if (cached && cached.length > 0) {
-      this.channelsCache = cached;
-      return cached;
+      this.channelsCache = this.soOQueATvAbre(cached);
+      return this.channelsCache;
     }
     return [];
   }
@@ -197,14 +215,14 @@ export class Api {
     // Se temos em cache local, popula imediatamente para a UI não esperar
     const cached = Storage.getCachedChannels();
     if (cached && cached.length > 0 && this.channelsCache.length === 0) {
-      this.channelsCache = cached;
+      this.channelsCache = this.soOQueATvAbre(cached);
     }
 
     // Sem endereço do Saimo: os canais são só os das listas da própria pessoa.
     if (!this.enderecoSaimo('canais')) {
       const minhas = await MinhasListas.canais().catch(() => []);
       minhas.forEach((c, i) => { c.number = i + 1; });
-      this.channelsCache = minhas;
+      this.channelsCache = this.soOQueATvAbre(minhas);
       this.channelsFetchedAt = Date.now();
       return this.channelsCache;
     }
@@ -220,7 +238,7 @@ export class Api {
         const minhas = await MinhasListas.canais().catch(() => []);
         let n = parsed.length;
         minhas.forEach((c) => { c.number = ++n; });
-        this.channelsCache = parsed.concat(minhas);
+        this.channelsCache = this.soOQueATvAbre(parsed.concat(minhas));
         this.channelsFetchedAt = Date.now();
       }
       return this.channelsCache;
