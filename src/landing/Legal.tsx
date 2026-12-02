@@ -448,10 +448,10 @@ export function Suporte() {
     { id: 'requisitos', titulo: 'Requisitos',
       corpo: (
         <ul>
-          <li><strong>Android / TV Box</strong>: Android 5.0 ou mais novo (celular: Android 7.0 ou mais novo);</li>
+          <li><strong>Android / TV Box</strong>: Android 6.0 ou mais novo (celular: Android 7.0 ou mais novo; torrent sem Debrid a partir do Android 7);</li>
           <li><strong>Samsung</strong>: TVs Tizen de 2020 em diante; <strong>LG</strong>: TVs webOS;</li>
           <li><strong>Roku</strong>: TVs e aparelhos Roku;</li>
-          <li><strong>Mac</strong>: macOS 15 ou mais novo, com chip Apple; <strong>Windows</strong>: 10 ou 11, 64 bits;</li>
+          <li><strong>Mac</strong>: macOS 15 ou mais novo, com chip Apple; <strong>Windows</strong>: 10 ou 11, 64 bits; <strong>Linux</strong>: distribuição de 2022 para cá (x86_64 ou ARM);</li>
           <li><strong>iPhone e iPad</strong>: em breve.</li>
         </ul>
       ) },

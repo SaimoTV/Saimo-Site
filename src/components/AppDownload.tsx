@@ -54,7 +54,7 @@ const APPS: App[] = [
     arquivo: 'SaimoTV.apk',
     atalho: '/tvbox',
     botao: 'Baixar para TV Box',
-    requisitos: ['Android 5.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
+    requisitos: ['Android 6.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
     passos: [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
       { titulo: 'Digite o código ou o endereço', texto: `Abra o Downloader e digite o código ${CODIGO_DOWNLOADER} (ou o endereço curto mostrado acima). O download começa sozinho.` },
@@ -70,7 +70,7 @@ const APPS: App[] = [
     arquivo: 'SaimoCell.apk',
     atalho: '/celular',
     botao: 'Baixar para celular',
-    requisitos: ['Android 7.0 ou mais novo', 'Cerca de 90 MB livres', 'Conexão com a internet'],
+    requisitos: ['Android 7.0 ou mais novo', 'Cerca de 30 MB livres', 'Conexão com a internet'],
     passos: [
       { titulo: 'Baixe o APK', texto: 'Toque no botão acima. O navegador pode avisar que o arquivo é um app: confirme o download.' },
       { titulo: 'Abra o arquivo', texto: 'Toque na notificação de download concluído, ou abra o arquivo pela pasta Downloads.' },
@@ -107,7 +107,7 @@ const APPS: App[] = [
       { titulo: 'Baixe o arquivo', texto: 'Clique no botão acima. O navegador pode avisar que o arquivo é pouco baixado: mande manter.' },
       { titulo: 'Instale', texto: 'Dê um duplo clique no “SaimoTV-Windows-Instalador.exe” baixado e siga as telas. Não pede senha de administrador.' },
       { titulo: 'Se o Windows avisar', texto: 'Na tela do Windows Defender, clique em “Mais informações” e depois em “Executar assim mesmo”.' },
-      { titulo: 'Abra o Saimo TV', texto: 'O atalho fica na área de trabalho e no menu Iniciar. Para atualizar, é só baixar e instalar a versão nova por cima.' },
+      { titulo: 'Abra o Saimo TV', texto: 'O atalho fica na área de trabalho e no menu Iniciar. Quando sair versão nova, o app avisa e se atualiza sozinho em “Atualizar agora”.' },
     ],
   },
   {
@@ -139,7 +139,7 @@ const APPS: App[] = [
       { titulo: 'Baixe o DMG', texto: 'Clique no botão acima. O arquivo vai para a pasta Downloads.' },
       { titulo: 'Arraste para Aplicativos', texto: 'Abra o SaimoTV.dmg e arraste o Saimo TV para a pasta Aplicativos, substituindo o antigo se houver.' },
       { titulo: 'Libere na primeira abertura', texto: 'Se o macOS disser que não pode verificar o app, vá em Ajustes do Sistema › Privacidade e Segurança e clique em “Abrir Mesmo Assim”.' },
-      { titulo: 'Pronto', texto: 'O app avisa quando sair versão nova e abre o download no navegador.' },
+      { titulo: 'Pronto', texto: 'O app avisa quando sair versão nova, baixa por trás e abre o DMG: é só arrastar por cima, como da primeira vez.' },
     ],
   },
   {
@@ -155,7 +155,7 @@ const APPS: App[] = [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-Samsung.wgt no computador pelo botão acima.' },
       { titulo: 'Assine e instale', texto: 'No Tizen Studio (ou em um instalador de .wgt), gere o certificado Samsung com o ID da sua TV, assine o pacote e instale pelo sdb: sdb connect IP-DA-TV e tizen install -n SaimoTV-Samsung.wgt -t NOME-DA-TV.' },
-      { titulo: 'Pronto', texto: 'Abra o Saimo TV em Apps. O conteúdo do app atualiza sozinho: só é preciso reinstalar quando o aviso pedir.' },
+      { titulo: 'Pronto', texto: 'Abra o Saimo TV em Apps. Quando sair versão nova, o app avisa e diz onde baixar: é só instalar o pacote novo por cima, do mesmo jeito.' },
     ],
   },
   {
@@ -171,7 +171,7 @@ const APPS: App[] = [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-LG.ipk no computador pelo botão acima.' },
       { titulo: 'Instale', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV SaimoTV-LG.ipk.' },
-      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira em cerca de 50 horas. Abra o app “Developer Mode” e toque em “Extend” para manter o Saimo TV instalado.' },
+      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Saimo TV instalado. Quando sair versão nova, o app avisa e diz onde baixar.' },
     ],
   },
 ];
