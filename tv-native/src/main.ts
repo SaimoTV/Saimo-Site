@@ -4,6 +4,7 @@
  */
 
 import { verificarNovosEpisodios } from './core/NovosEpisodios';
+import { vigiarVersaoNova } from './core/VersaoNova';
 import { mostrarBoasVindas } from './screens/BoasVindasTv';
 import { ajustarEscalaTv } from '../../src/plataforma/tv';
 import './core/polyfills';
@@ -115,6 +116,8 @@ class SaimoTVApp {
     Addons.initBridge();
     setTimeout(() => { verificarNovosEpisodios().catch(() => {}); }, 20000);
     setInterval(() => { verificarNovosEpisodios().catch(() => {}); }, 1800000);
+    // Versão nova publicada: avisa onde baixar (o app de fora da loja não se troca sozinho).
+    vigiarVersaoNova();
 
     // Adiciona elementos das telas ao contêiner
     this.screens.forEach((screen) => {
