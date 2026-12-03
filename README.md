@@ -180,7 +180,9 @@ Código aberto sob a licença MIT (arquivo `LICENSE`). Bibliotecas de terceiros 
 
 ## TVs LG e Samsung (tv-native)
 
-Os pacotes `.ipk` (LG) e `.wgt` (Samsung) vêm de `tv-native/` (não do bundle do site): `scripts/montar_tv.sh`. Têm Ajustes por grupos, Acessibilidade com prévia (o menu do topo cresce junto), Saimo Connect (o celular abre a TV e a controla), Conta Saimo com "Esqueci a senha" (código por e-mail) e perfis.
+Os pacotes `.ipk` (LG) e `.wgt` (Samsung) vêm de `tv-native/` (não do bundle do site): `scripts/montar_tv.sh`.
+
+Continuar de série (3.5.6, 03/12): o botão da ficha abre o episódio salvo no progresso (`FichaScreen.indicesDoProgresso`: números de temporada/episódio, ou a posição antiga) e a ficha abre na temporada certa; antes ia sempre ao T1E1. Têm Ajustes por grupos, Acessibilidade com prévia (o menu do topo cresce junto), Saimo Connect (o celular abre a TV e a controla), Conta Saimo com "Esqueci a senha" (código por e-mail) e perfis.
 
 Ficha das TVs (`FichaScreen`): dados do TMDB (duração, direção, classificação...), temporadas numa fileira que rola, episódios com a imagem do próprio episódio e elenco que abre a tela do ator (`AtorScreen`: o que a pessoa tem no seu acervo, cruzando pelo id do TMDB).
 
