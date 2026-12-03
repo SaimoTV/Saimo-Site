@@ -245,6 +245,8 @@ export class FichaScreen {
         await Addons.resolveSeriesEpisodes(item);
       }
       if (this.currentItem !== item) return;
+      // A ficha abre na temporada onde a pessoa parou.
+      this.currentSeasonIdx = this.indicesDoProgresso(item)[0];
       // Temporadas e episódios aparecem já; as imagens e sinopses do TMDB
       // chegam depois e só refazem a lista (a TV não espera a rede para mostrar).
       this.renderSeasonsAndEpisodes(item);
@@ -283,12 +285,19 @@ export class FichaScreen {
     playBtn.className = 'tv-btn primary nav-focusable';
     playBtn.setAttribute('data-nav', 'true');
     playBtn.id = 'ficha-btn-play';
+    const ondeParou = item.isSeries && progress?.season && progress?.episode ? `T${progress.season}E${progress.episode} · ` : '';
     playBtn.innerHTML = hasProgress
-      ? `Continuar (${Math.round(progress.position / 60)} min)`
-      : 'Assistir';
+      ? `Continuar (${ondeParou}${Math.round(progress.position / 60)} min)`
+      : ondeParou ? `Continuar (${ondeParou.replace(' · ', '')})` : 'Assistir';
 
     playBtn.addEventListener('click', () => {
       State.currentVariantIndex = 0;
+      // Série: o Continuar abre o episódio onde parou (antes ia sempre ao T1E1).
+      if (item.isSeries) {
+        const [sIdx, eIdx] = this.indicesDoProgresso(item);
+        State.currentSeasonIndex = sIdx;
+        State.currentEpisodeIndex = eIdx;
+      }
       State.setScreen('player', { vod: item });
     });
     this.actionsContainer.appendChild(playBtn);
@@ -345,6 +354,23 @@ export class FichaScreen {
         SpatialNav.focus(playBtn);
       }
     }, 10);
+  }
+
+  /**
+   * Temporada e episódio (posições nas listas) de onde a série parou. O progresso
+   * guarda os números (temporada 2, episódio 5); antes da 3.3.10 guardava a posição + 1.
+   * Sem progresso, ou sem a temporada/episódio na lista: o primeiro.
+   */
+  private indicesDoProgresso(item: VODItem): [number, number] {
+    const p = Storage.getProgress(item.title);
+    const temporadas = item.seasons || [];
+    if (!p || !p.season || temporadas.length === 0) return [0, 0];
+    let sIdx = temporadas.findIndex((t) => t.seasonNumber === p.season);
+    if (sIdx < 0) sIdx = p.season - 1 < temporadas.length ? Math.max(0, p.season - 1) : 0;
+    const eps = temporadas[sIdx]?.episodes || [];
+    let eIdx = eps.findIndex((e) => e.episodeNumber === p.episode);
+    if (eIdx < 0) eIdx = p.episode && p.episode - 1 < eps.length ? Math.max(0, p.episode - 1) : 0;
+    return [sIdx, eIdx];
   }
 
   /** Pede ao TMDB as imagens da temporada e refaz a lista mantendo o foco. */
