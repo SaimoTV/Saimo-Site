@@ -340,6 +340,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (resolvendo || !movie || !videoRef.current || !urlAtiva) return;
 
     const geracao = ++loadGenerationRef.current;
+    // Vídeo novo (outro episódio ou outra fonte): o "ponto bom" e a última seta
+    // eram do vídeo anterior. Sem zerar, o próximo episódio começava no minuto
+    // em que o anterior estava (o desfazer-pulo da TV voltava para lá).
+    pontoBom = 0;
+    setaLateralEm = 0;
+    barraEmFocoNaSeta = false;
     const atual = () => loadGenerationRef.current === geracao;
     const video = videoRef.current;
     const abortador = new AbortController();
@@ -803,6 +809,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   const trocarEpisodio = useCallback((episode: Movie | null) => {
     if (!episode || !onEpisodeChange) return;
+    pontoBom = 0;
+    setaLateralEm = 0;
     setShowEpisodeMenu(false);
     setShowNextEpisodeButton(false);
     onEpisodeChange(episode);
@@ -1201,6 +1209,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     };
     const aoAndar = () => { if (!video.seeking) pontoBom = video.currentTime; };
     const aoPular = () => {
+      // Carregando (troca de episódio/fonte, retomada): não é pulo da TV.
+      if (video.readyState < 2 || pontoBom === 0) return;
       if (Date.now() - setaLateralEm > 1500 && !setaRecente(1500)) return;
       if (barraEmFocoNaSeta) return;
       if (Math.abs(video.currentTime - pontoBom) < 2) return;

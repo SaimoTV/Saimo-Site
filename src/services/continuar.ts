@@ -55,7 +55,9 @@ export function posicao(origem: ItemDestaque | undefined, temporada?: number, ep
   if (!origem?.titulo) return 0;
   const a = ler().find((x) => x.origem.titulo === origem.titulo && (x.origem.ano || '') === (origem.ano || ''));
   if (!a?.pos) return 0;
-  if (temporada && episodio && (a.temporada !== temporada || a.episodio !== episodio)) return 0;
+  // Série: só o mesmo episódio. Sem os números de um dos lados, não arrisca (o
+  // próximo episódio não pode herdar o minuto do anterior).
+  if ((temporada || episodio || a.temporada || a.episodio) && (a.temporada !== temporada || a.episodio !== episodio)) return 0;
   return a.pos / 1000;
 }
 
