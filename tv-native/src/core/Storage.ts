@@ -68,7 +68,7 @@ export interface TVPreferences {
 
 const DEFAULT_PREFS: TVPreferences = {
   abrirEm: 'inicio',
-  zeroDelay: 'equilibrado',
+  zeroDelay: 'off',
   audioInteligente: true,
   upscaling: 'off',
   versaoAudio: 'dub',
@@ -123,6 +123,14 @@ export class Storage {
     try {
       const data = localStorage.getItem(this.PREFS_KEY);
       if (data) prefs = { ...DEFAULT_PREFS, ...JSON.parse(data) };
+      // 3.5.7: Zero Delay vem desligado; quem estava com ele ligado volta ao desligado uma vez.
+      if (localStorage.getItem('saimo_zero_delay_off_v1') !== '1') {
+        localStorage.setItem('saimo_zero_delay_off_v1', '1');
+        if (prefs.zeroDelay !== 'off') {
+          prefs.zeroDelay = 'off';
+          if (data) localStorage.setItem(this.PREFS_KEY, JSON.stringify({ ...JSON.parse(data), zeroDelay: 'off' }));
+        }
+      }
       // 3.3.4: "pular aberturas" passou a vir desligado; quem tinha o padrão antigo volta ao desligado uma vez.
       if (localStorage.getItem('saimo_pular_padrao_v2') !== '1') {
         localStorage.setItem('saimo_pular_padrao_v2', '1');

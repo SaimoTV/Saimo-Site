@@ -20,6 +20,11 @@ export const EVENTO_ZERO_DELAY = 'saimo-zero-delay-mudou';
 class ZeroDelayService {
   public getModo(): ModoZeroDelay {
     if (typeof window === 'undefined' || !window.localStorage) return 'off';
+    // 3.5.7: vem desligado; quem estava com ele ligado volta ao desligado uma vez.
+    if (localStorage.getItem('saimo-zero-delay-off-v1') !== '1') {
+      localStorage.setItem('saimo-zero-delay-off-v1', '1');
+      localStorage.setItem(CHAVE_ZERO_DELAY, JSON.stringify('off'));
+    }
     const salvo = localStorage.getItem(CHAVE_ZERO_DELAY);
     if (salvo === 'equilibrado' || salvo === 'agressivo') return salvo;
     return 'off';
@@ -189,3 +194,5 @@ class ZeroDelayService {
 }
 
 export const zeroDelayService = new ZeroDelayService();
+// Aplica a volta ao desligado já ao carregar (os Ajustes leem a chave direto).
+zeroDelayService.getModo();
