@@ -47,7 +47,7 @@ export class ChannelDrawer {
       <div class="tv-painel-conta"><b id="pc-conta"></b><span id="pc-total"></span></div>
       <div class="tv-painel-chips"><div id="pc-chips"></div></div>
       <div class="tv-painel-lista" id="pc-lista"></div>
-      <div class="tv-painel-dica">OK assiste  ·  esquerda: seções  ·  direita: fontes  ·  vermelha: favorita  ·  verde: guia</div>
+      <div class="tv-painel-dica">OK assiste  ·  esquerda: seções  ·  direita ou VOLTAR: tela cheia  ·  vermelha: favorita  ·  verde: guia</div>
       <div class="tv-painel-info" id="pc-info"></div>
     `;
     this.chipsEl = this.element.querySelector('#pc-chips')!;

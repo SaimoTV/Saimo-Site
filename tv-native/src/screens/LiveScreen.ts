@@ -61,9 +61,9 @@ export class LiveScreen {
         this.fecharPainel();
         if (State.currentChannel?.id !== channel.id) this.tuneChannel(channel);
       },
-      (channel) => {
-        this.openChannelSources(channel);
-      },
+      // Direita com a lista aberta: fecha a lista e volta ao canal em tela cheia
+      // (as fontes ficam no OK longo e no HUD do canal).
+      () => this.fecharPainel(),
       () => this.subirAoMenu(),
       () => this.drawer.escolherSegunda(State.channels, State.currentChannel)
     );
@@ -83,6 +83,8 @@ export class LiveScreen {
       clearTimeout(this.segurarOk);
       this.segurarOk = null;
     }, true);
+    // VOLTAR com a lista lateral aberta: só fecha a lista (o canal volta à tela cheia).
+    State.on('live-fechar-painel', () => this.fecharPainel());
     State.on('player-erro', () => {
       if (State.currentScreen === 'live' && !this.player2 && State.currentChannel) this.fonteFalhou();
     });

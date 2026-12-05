@@ -214,6 +214,9 @@ class SaimoTVApp {
         document.querySelector<HTMLElement>('.tv-conta [data-acao="voltar"]')?.click();
       } else if (current === 'minhas' || current === 'addons') {
         State.setScreen('settings');
+      } else if (current === 'live' && !document.getElementById('tv-channel-drawer')?.classList.contains('hidden')) {
+        // Lista lateral aberta: VOLTAR só fecha a lista, o canal volta à tela cheia.
+        State.emit('live-fechar-painel');
       } else if (current === 'live') {
         State.setScreen('home');
       } else if (current !== 'home') {
