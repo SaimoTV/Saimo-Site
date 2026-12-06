@@ -137,6 +137,8 @@ export class Api {
   private static destaquesCache: DestaqueFila[] = [];
   private static destaquesFetchedAt = 0;
   private static basesCache: string[] = [];
+  /** Endereço -> qualidade anunciada na lista de origem ("4k"…), de `marcas.txt` (igual ao Mac). */
+  private static marcasCache: Map<string, string> | null = null;
   private static fichasMap: Map<string, { tmdbId?: number; poster?: string; genres: string[] }> = new Map();
 
   /** A capa de um título já conhecido (fichas e catálogo em memória), ou '' se ainda não há. */
@@ -459,6 +461,39 @@ export class Api {
     } catch (e) {
       return [];
     }
+  }
+
+  /** Lê `marcas.txt` uma vez (depois das bases: os endereços vêm como "base:id"). */
+  static async fetchMarcas(bases: string[]): Promise<Map<string, string>> {
+    if (this.marcasCache) return this.marcasCache;
+    const mapa = new Map<string, string>();
+    try {
+      const res = await fetch(`${this.getBaseUrl('filmes')}marcas.txt`);
+      if (res.ok) {
+        for (const linha of (await res.text()).split('\n')) {
+          const [chave, q] = linha.split('\t');
+          if (!chave || !q) continue;
+          const url = this.montarUrl(chave, bases);
+          if (url) mapa.set(url, q.trim().toLowerCase());
+        }
+      }
+    } catch { /* sem marcas: ordem do catálogo */ }
+    this.marcasCache = mapa;
+    return mapa;
+  }
+
+  /** A qualidade anunciada de uma fonte ("4k"…), quando a lista diz. */
+  static qualidadeDe(url: string): string | undefined {
+    return this.marcasCache?.get(url);
+  }
+
+  /** Ordem de preferência, a mesma do Mac e dos outros apps: 4K, FHD/HDR, sem marca, HD, SD. */
+  static posicaoDaQualidade(q?: string): number {
+    if (q === '4k' || q === 'uhd') return 0;
+    if (q === 'fhd' || q === 'hdr') return 1;
+    if (q === 'hd') return 3;
+    if (q === 'sd') return 4;
+    return 2;
   }
 
   static montarUrl(valor: string, bases: string[]): string {
@@ -823,29 +858,28 @@ export class Api {
       if (!res.ok) return [];
       const text = await res.text();
 
-      for (const line of text.split('\n')) {
-        const p = line.split('\t');
-        if (p.length < 2) continue;
-        const titulo = p[0].trim();
-
-        if (titulo === item.title || titulo.startsWith(item.title)) {
-          const sources: string[] = [];
-
-          for (let i = 1; i < p.length; i++) {
-            const campo = p[i].trim();
-            const eqIdx = campo.indexOf('=');
-            if (eqIdx > 0) {
-              const urlsRaw = campo.substring(eqIdx + 1).split(',');
-              for (const u of urlsRaw) {
-                const finalUrl = this.montarUrl(u, bases);
-                if (finalUrl) sources.push(finalUrl);
-              }
-            }
-          }
-
-          item.sources = sources;
-          return sources;
+      const marcas = await this.fetchMarcas(bases);
+      const linhas = text.split('\n');
+      // O título exato primeiro; "Anônimo" não pode pegar a linha de "Anônimo (2011)".
+      const linha = linhas.find((l) => l.split('\t')[0].trim() === item.title)
+        ?? linhas.find((l) => l.split('\t')[0].trim().startsWith(`${item.title} (`));
+      if (linha) {
+        const p = linha.split('\t');
+        // Mesma ordem de todos os apps: dublado antes do legendado e, em cada versão,
+        // a fonte de maior resolução primeiro (ordem do catálogo entre as iguais).
+        const versoes = p.slice(1).map((c) => c.trim()).filter((c) => c.indexOf('=') > 0)
+          .sort((a, b) => (a.startsWith('leg=') ? 1 : 0) - (b.startsWith('leg=') ? 1 : 0));
+        const sources: string[] = [];
+        for (const campo of versoes) {
+          const urls = campo.substring(campo.indexOf('=') + 1).split(',')
+            .map((u) => this.montarUrl(u, bases)).filter(Boolean)
+            .map((url, i) => ({ url, i, pos: this.posicaoDaQualidade(marcas.get(url)) }))
+            .sort((a, b) => a.pos - b.pos || a.i - b.i)
+            .map((x) => x.url);
+          sources.push(...urls);
         }
+        item.sources = sources;
+        return sources;
       }
     } catch (e) {
       console.warn(`[SaimoTV] Falha ao resolver fontes do filme ${item.title}:`, e);
