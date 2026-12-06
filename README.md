@@ -149,6 +149,12 @@ classificação até 12 anos (sem classificação, escondido), nada adulto, sem 
 gerenciar perfis e abrir os Ajustes pedem um código de 4 dígitos (guardado como SHA-256). Controle
 parental visível no fim dos Ajustes, discreto: senha padrão 0000, trocável; no Kids nunca libera.
 
+PIN do perfil e faixa etária (3.5.7): qualquer perfil, o principal também, pode ter um PIN opcional de 4
+dígitos (`codigo` = SHA-256 de `saimo-kids:<id>:<PIN>`, igual ao Kids); com PIN, entrar, editar e apagar o
+perfil pedem o PIN, e tirar o PIN é editar. O Kids escolhe a faixa etária `idadeMax` (Livre, 10, 12, 14 ou 16;
+padrão 12) que o filtro de classificação usa. `codigo` (qualquer perfil) e `idadeMax` (Kids) viajam pela conta
+e pelo Connect; sem `codigo` = sem PIN, e Kids sem `codigo` não existe. Teste: `tests/perfisPin.test.mjs`.
+
 No site e no app da Samsung/LG (`tv-native`): `src/perfis/` (as chaves de perfil ganham `@<id>` na entrada do localStorage, antes de qualquer módulo ler; SHA-256 em JS puro porque a TV roda em `file://`), filtro do Kids em `vodService`/`tv-native/src/core/Api.ts`, `ControleParental.tsx` no fim dos Ajustes. Os catálogos publicados pelo Saimo não têm conteúdo adulto (`SaimoCatalogos/scripts/sem_adulto.py`).
 
 ## Brilho do app

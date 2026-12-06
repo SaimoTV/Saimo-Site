@@ -244,3 +244,22 @@
 .perfis-kids-opcao span { display: block; margin-top: 3px; font-size: 14px; color: rgba(255, 255, 255, 0.6); }
 .perfis-kids-codigos { display: flex; gap: 14px; margin-top: 14px; text-align: left; }
 .perfis-kids-codigos .perfis-campo input { letter-spacing: 0.4em; }
+.perfis-selo-pin {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0a1a24;
+  font-weight: 800; font-size: 12px; line-height: 1;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.perfis-idades { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.perfis-idades button {
+  padding: 10px 18px; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.04); color: #fff;
+}
+.perfis-idades button:hover, .perfis-idades button:focus-visible, .perfis-idades button.focused { border-color: #4ff3e0; }
+.perfis-idades button.on { background: #4ff3e0; border-color: #4ff3e0; color: #04141a; }

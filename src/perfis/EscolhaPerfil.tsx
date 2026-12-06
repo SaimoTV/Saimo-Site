@@ -3,13 +3,14 @@
  * editar e apagar perfis. Abre sozinha com 2 ou mais perfis (uma vez por aba)
  * e também pelo avatar da barra do topo e pelos Ajustes.
  *
- * Perfil Kids: sair dele (escolher outro), gerenciar estando nele e editar ou
- * apagar um Kids pedem o código de 4 dígitos.
+ * Perfil Kids: sair dele (escolher outro) e gerenciar estando nele pedem o
+ * código de 4 dígitos. Qualquer perfil com PIN pede o PIN para entrar, editar e
+ * apagar. Kids escolhe a faixa etária (Livre, 10, 12, 14, 16).
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AVATARES, MAX_NOME, MAX_PERFIS, PRINCIPAL, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar,
-  entrar, idAtivo, marcarEscolhido, pedeCodigo, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
+  entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
 } from './perfis';
 import { PedirCodigo } from './PedirCodigo';
 import './perfis.css';
@@ -43,9 +44,9 @@ export function EscolhaPerfil() {
   const atual = idAtivo();
   const perfilAtual = ativo();
 
-  /** Roda `acao` direto, ou depois do código do perfil `p` (Kids). */
-  const comCodigo = useCallback((p: Perfil, motivo: string, acao: () => void, voltar: Modo) => {
-    if (!pedeCodigo(p) || (destrancado && p.id === atual)) { acao(); return; }
+  /** Roda `acao` direto, ou depois do código do perfil `p` (Kids) ou do PIN (`qualquer`: perfil comum também). */
+  const comCodigo = useCallback((p: Perfil, motivo: string, acao: () => void, voltar: Modo, qualquer = false) => {
+    if (!(qualquer ? temPin(p) : pedeCodigo(p)) || (destrancado && p.id === atual)) { acao(); return; }
     setModo({ codigo: p, motivo, voltar, depois: () => { if (p.id === atual) setDestrancado(true); acao(); } });
   }, [destrancado, atual]);
 
@@ -104,14 +105,15 @@ export function EscolhaPerfil() {
       if (p.id === atual) { setAberto(false); setModo('escolher'); }
       entrar(p.id);
     };
-    // Sair do Kids para outro perfil pede o código dele.
-    if (p.id !== atual) comCodigo(perfilAtual, `Para sair do perfil ${perfilAtual.nome}, digite o código.`, ir, 'escolher');
+    // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.
+    const entrarNo = () => comCodigo(p, `Para entrar no perfil ${p.nome}, digite o PIN.`, ir, 'escolher', true);
+    if (p.id !== atual) comCodigo(perfilAtual, `Para sair do perfil ${perfilAtual.nome}, digite o código.`, entrarNo, 'escolher');
     else ir();
   };
 
   const irGerenciar = () => comCodigo(perfilAtual, 'Para gerenciar os perfis, digite o código deste perfil Kids.', () => setModo('gerenciar'), 'escolher');
   const irEditar = (p: Perfil | null) => {
-    if (p && pedeCodigo(p)) comCodigo(p, `Para editar o perfil ${p.nome}, digite o código dele.`, () => setModo({ editar: p }), 'gerenciar');
+    if (p && temPin(p)) comCodigo(p, `Para editar o perfil ${p.nome}, digite o ${p.kids ? 'código' : 'PIN'} dele.`, () => setModo({ editar: p }), 'gerenciar', true);
     else setModo({ editar: p });
   };
 
@@ -134,7 +136,7 @@ export function EscolhaPerfil() {
       ) : (
         <div className="perfis-caixa">
           <h1 id="perfis-titulo">{modo === 'gerenciar' ? 'Gerenciar perfis' : 'Quem está assistindo?'}</h1>
-          {modo === 'gerenciar' && <p className="perfis-sub">Escolha um perfil para mudar o nome, o avatar ou o Kids.</p>}
+          {modo === 'gerenciar' && <p className="perfis-sub">Escolha um perfil para mudar o nome, o avatar, o PIN ou o Kids.</p>}
           <ul className="perfis-grade">
             {lista.map((p, i) => (
               <li key={p.id}>
@@ -148,6 +150,7 @@ export function EscolhaPerfil() {
                   <span className="perfis-moldura">
                     <Avatar perfil={p} tamanho={132} />
                     {p.kids && <span className="perfis-selo-kids">KIDS</span>}
+                    {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN">PIN</span>}
                     {modo === 'gerenciar' && (
                       <span className="perfis-lapis" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
@@ -184,7 +187,7 @@ export function EscolhaPerfil() {
           </div>
           <p className="perfis-nota">
             Cada perfil tem os seus favoritos, o que está assistindo e os recentes. As listas e os ajustes valem para todos.
-            Até {MAX_PERFIS} perfis. O perfil Kids só mostra filmes e séries classificados até 12 anos e nada adulto.
+            Até {MAX_PERFIS} perfis. O perfil Kids só mostra filmes e séries classificados até a faixa escolhida (padrão 12 anos) e nada adulto.
           </p>
         </div>
       )}
@@ -196,34 +199,38 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
   const [nome, setNome] = useState(perfil?.nome ?? '');
   const [avatar, setAvatar] = useState(perfil?.avatar ?? sugestao());
   const [kids, setKids] = useState(perfil?.kids === true);
+  const [idade, setIdade] = useState(perfil?.kids ? idadeMaxDe(perfil) : 12);
   const [codigo, setCodigo] = useState('');
   const [codigo2, setCodigo2] = useState('');
+  const [tirar, setTirar] = useState(false);
   const [aviso, setAviso] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const valido = nome.trim().length > 0;
   const podeKids = perfil?.id !== PRINCIPAL;
-  // Kids novo (ou que virou Kids agora) precisa do código; o que já era pode manter o dele.
-  const precisaCodigo = kids && !(perfil?.kids && perfil.codigo);
+  const temCodigo = !!perfil?.codigo;
+  // Kids sem código ainda precisa de um; quem já tem (Kids ou PIN) pode manter o dele.
+  const precisaCodigo = kids && !temCodigo;
+  const podeTirar = temCodigo && !kids;
 
   useEffect(() => { if (!perfil) campo.current?.focus(); }, [perfil]);
 
   const salvar = () => {
     if (!valido) { campo.current?.focus(); return; }
-    let kidsArg: { codigo: string } | null | undefined;
-    if (kids) {
-      if (codigo || codigo2 || precisaCodigo) {
-        if (!/^\d{4}$/.test(codigo)) { setAviso('O código do Kids tem 4 números.'); return; }
-        if (codigo !== codigo2) { setAviso('Os dois códigos não são iguais.'); return; }
-        kidsArg = { codigo };
-      }
-    } else if (perfil?.kids) kidsArg = null;
-    if (perfil) editar(perfil.id, nome, avatar, kidsArg);
-    else criar(nome, avatar, kidsArg ?? undefined);
+    let novoCodigo: string | null | undefined;
+    if (codigo || codigo2 || precisaCodigo) {
+      if (!/^\d{4}$/.test(codigo)) { setAviso(kids ? 'O código do Kids tem 4 números.' : 'O PIN tem 4 números.'); return; }
+      if (codigo !== codigo2) { setAviso('Os dois números não são iguais.'); return; }
+      novoCodigo = codigo;
+    } else if (tirar && podeTirar) novoCodigo = null;
+    const opcoes = { kids, idadeMax: idade, codigo: novoCodigo };
+    if (perfil) editar(perfil.id, nome, avatar, opcoes);
+    else criar(nome, avatar, opcoes);
     aoSalvar();
   };
 
   const so4 = (v: string) => v.replace(/\D/g, '').slice(0, 4);
+  const rotuloIdade = (n: number) => (n === 0 ? 'Livre' : `${n} anos`);
 
   return (
     <div className="perfis-caixa perfis-editar">
@@ -263,28 +270,47 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
       {podeKids && (
         <>
           <button type="button" className={`perfis-kids-opcao ${kids ? 'on' : ''}`} data-focusable="true" aria-pressed={kids}
-            onClick={() => { setKids(!kids); setAviso(''); }}>
+            onClick={() => { setKids(!kids); setTirar(false); setAviso(''); }}>
             <span className="marca" aria-hidden="true" />
             <span>
               <strong>Perfil Kids</strong>
-              <span>Só filmes e séries classificados até 12 anos, nada adulto. Sair dele pede um código de 4 números.</span>
+              <span>Só filmes e séries na faixa etária escolhida, nada adulto. Sair dele pede o código de 4 números.</span>
             </span>
           </button>
           {kids && (
-            <div className="perfis-kids-codigos">
-              <label className="perfis-campo">
-                <span>{precisaCodigo ? 'Código (4 números)' : 'Novo código (opcional)'}</span>
-                <input type="password" inputMode="numeric" maxLength={4} value={codigo} placeholder="••••" data-focusable="true"
-                  onChange={(e) => { setCodigo(so4(e.target.value)); setAviso(''); }} />
-              </label>
-              <label className="perfis-campo">
-                <span>Repita o código</span>
-                <input type="password" inputMode="numeric" maxLength={4} value={codigo2} placeholder="••••" data-focusable="true"
-                  onChange={(e) => { setCodigo2(so4(e.target.value)); setAviso(''); }} />
-              </label>
-            </div>
+            <>
+              <p className="perfis-sub">Faixa etária</p>
+              <div className="perfis-idades" role="radiogroup" aria-label="Faixa etária">
+                {IDADES_KIDS.map((n) => (
+                  <button key={n} type="button" role="radio" aria-checked={n === idade} className={n === idade ? 'on' : ''}
+                    data-focusable="true" onClick={() => setIdade(n)}>{rotuloIdade(n)}</button>
+                ))}
+              </div>
+            </>
           )}
         </>
+      )}
+      <p className="perfis-sub">{kids ? 'Código do Kids' : 'PIN do perfil (opcional)'}</p>
+      {tirar ? (
+        <p className="perfis-sub">O PIN sai ao salvar.</p>
+      ) : (
+        <div className="perfis-kids-codigos">
+          <label className="perfis-campo">
+            <span>{temCodigo ? 'Novo número (opcional)' : kids ? 'Código (4 números)' : 'PIN (4 números)'}</span>
+            <input type="password" inputMode="numeric" maxLength={4} value={codigo} placeholder="••••" data-focusable="true"
+              onChange={(e) => { setCodigo(so4(e.target.value)); setAviso(''); }} />
+          </label>
+          <label className="perfis-campo">
+            <span>Repita</span>
+            <input type="password" inputMode="numeric" maxLength={4} value={codigo2} placeholder="••••" data-focusable="true"
+              onChange={(e) => { setCodigo2(so4(e.target.value)); setAviso(''); }} />
+          </label>
+        </div>
+      )}
+      {podeTirar && (
+        <button type="button" className="perfis-botao" data-focusable="true" onClick={() => { setTirar(!tirar); setCodigo(''); setCodigo2(''); setAviso(''); }}>
+          {tirar ? 'Manter o PIN' : 'Tirar o PIN'}
+        </button>
       )}
       <p className="perfis-aviso" role="alert">{aviso}</p>
       <div className="perfis-acoes">

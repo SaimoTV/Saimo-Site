@@ -11,7 +11,7 @@
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
  */
-import { MAX_PERFIS, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
+import { MAX_PERFIS, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
 const DO_BUILD = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_CONTA_API;
@@ -207,7 +207,8 @@ export function montarPacote(a: Adaptador): Obj {
     const d = a.dadosDoPerfil(p.id);
     return {
       id: p.id, nome: p.nome, avatar: p.avatar, em: p.em,
-      ...(p.kids ? { kids: true, codigo: p.codigo ?? '' } : {}),
+      ...(p.codigo ? { codigo: p.codigo } : {}),
+      ...(p.kids ? { kids: true, idadeMax: idadeMaxDe(p) } : {}),
       progresso: d.progresso, favTitulos: d.favTitulos, favCanais: d.favCanais,
       ...(d.extras ?? {}),
     };
@@ -236,7 +237,8 @@ export function aplicarPacote(a: Adaptador, p: Obj): void {
     const existem = mesclarPerfis(
       remotos.map((x) => ({
         id: x.id, nome: String(x.nome ?? ''), avatar: String(x.avatar ?? ''), em: Number(x.em) || 0,
-        ...(x.kids ? { kids: true, codigo: String(x.codigo ?? '') } : {}),
+        ...(x.codigo ? { codigo: String(x.codigo) } : {}),
+        ...(x.kids ? { kids: true, idadeMax: x.idadeMax } : {}),
       }) as Perfil),
       Array.isArray(p.perfisRemovidos) ? p.perfisRemovidos : []);
     for (const x of remotos) if (existem.has(x.id)) a.juntarNoPerfil(x.id, x);

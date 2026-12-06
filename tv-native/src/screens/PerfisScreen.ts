@@ -8,7 +8,7 @@ import { SpatialNav } from '../core/SpatialNav';
 import { State } from '../core/State';
 import {
   AVATARES, MAX_NOME, MAX_PERFIS, PRINCIPAL, apagar, ativo, avatarUrl, conferirCodigo, criar, editar, entrar, idAtivo,
-  marcarEscolhido, pedeCodigo, perfis, perguntarAoAbrir, definirPerguntar, type Perfil,
+  marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, perguntarAoAbrir, definirPerguntar, type Perfil,
 } from '../../../src/perfis/perfis';
 
 type Modo = 'escolher' | 'gerenciar' | 'editar';
@@ -16,6 +16,8 @@ type Modo = 'escolher' | 'gerenciar' | 'editar';
 function esc(t: string): string {
   return t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
+
+function rotuloIdade(n: number): string { return n === 0 ? 'Livre' : `${n} anos`; }
 
 export function avatarHtml(p: Pick<Perfil, 'nome' | 'avatar'>, classe = ''): string {
   const url = avatarUrl(p.avatar);
@@ -34,6 +36,8 @@ export class PerfisScreen {
   private destrancado = false;
   private pedindo = false;
   private kids = false;
+  private idade = 12;
+  private tirarPin = false;
   /** Aberta na partida: VOLTAR não sai sem escolher. */
   obrigatoria = false;
 
@@ -67,9 +71,9 @@ export class PerfisScreen {
     this.pedindo = false;
   }
 
-  /** Pede o código do perfil Kids `p` e, certo, roda `ok`. */
-  private pedir(p: Perfil, motivo: string, ok: () => void) {
-    if (!pedeCodigo(p) || (this.destrancado && p.id === idAtivo())) { ok(); return; }
+  /** Pede o código do perfil Kids `p` (ou o PIN de qualquer perfil, com `qualquer`) e, certo, roda `ok`. */
+  private pedir(p: Perfil, motivo: string, ok: () => void, qualquer = false) {
+    if (!(qualquer ? temPin(p) : pedeCodigo(p)) || (this.destrancado && p.id === idAtivo())) { ok(); return; }
     this.pedindo = true;
     this.element.innerHTML = '';
     this.element.appendChild(caixaDeCodigo({
@@ -102,7 +106,7 @@ export class PerfisScreen {
     const gerenciar = this.modo === 'gerenciar';
     const itens = lista.map((p) => `
       <div class="tv-perfil nav-focusable ${p.id === atual ? 'atual' : ''} ${gerenciar ? 'editando' : ''}" data-nav="true" data-id="${p.id}">
-        <div class="tv-perfil-moldura">${avatarHtml(p)}${p.kids ? '<span class="tv-perfil-kids">KIDS</span>' : ''}${gerenciar ? '<span class="tv-perfil-lapis"></span>' : ''}</div>
+        <div class="tv-perfil-moldura">${avatarHtml(p)}${p.kids ? '<span class="tv-perfil-kids">KIDS</span>' : temPin(p) ? '<span class="tv-perfil-kids">PIN</span>' : ''}${gerenciar ? '<span class="tv-perfil-lapis"></span>' : ''}</div>
         <div class="tv-perfil-nome">${esc(p.nome)}</div>
       </div>`).join('');
     const novo = lista.length < MAX_PERFIS ? `
@@ -112,7 +116,7 @@ export class PerfisScreen {
       </div>` : '';
     this.element.innerHTML = `
       <div class="tv-perfis-titulo">${gerenciar ? 'Gerenciar perfis' : 'Quem está assistindo?'}</div>
-      ${gerenciar ? '<div class="tv-perfis-sub">Escolha um perfil para mudar o nome ou o avatar.</div>' : ''}
+      ${gerenciar ? '<div class="tv-perfis-sub">Escolha um perfil para mudar o nome, o avatar, o PIN ou o Kids.</div>' : ''}
       <div class="tv-perfis-grade">${itens}${novo}</div>
       <div class="tv-perfis-acoes">
         ${gerenciar
@@ -132,15 +136,15 @@ export class PerfisScreen {
         }
         const p = perfis().find((x) => x.id === id);
         if (!p) return;
-        if (gerenciar) { this.pedir(p, `Para editar o perfil ${p.nome}, digite o código dele.`, () => this.editar(p)); return; }
+        if (gerenciar) { this.pedir(p, `Para editar o perfil ${p.nome}, digite o ${p.kids ? 'código' : 'PIN'} dele.`, () => this.editar(p), true); return; }
         const ir = () => {
           marcarEscolhido();
           this.obrigatoria = false;
           if (p.id === idAtivo()) State.setScreen('home');
           else entrar(p.id);
         };
-        // Sair do Kids para outro perfil pede o código dele.
-        if (p.id !== idAtivo()) this.pedir(atualP, `Para sair do perfil ${atualP.nome}, digite o código.`, ir);
+        // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.
+        if (p.id !== idAtivo()) this.pedir(atualP, `Para sair do perfil ${atualP.nome}, digite o código.`, () => this.pedir(p, `Para entrar no perfil ${p.nome}, digite o PIN.`, ir, true));
         else ir();
       });
     });
@@ -161,6 +165,8 @@ export class PerfisScreen {
     this.avatar = p ? p.avatar : (AVATARES.find((a) => !perfis().some((x) => x.avatar === a)) || AVATARES[0]);
     this.confirmarApagar = false;
     this.kids = p ? p.kids === true : false;
+    this.idade = p?.kids ? idadeMaxDe(p) : 12;
+    this.tirarPin = false;
     this.modo = 'editar';
     this.desenhar();
   }
@@ -180,11 +186,13 @@ export class PerfisScreen {
       </div>
       ${p?.id === PRINCIPAL ? '' : `
       <div class="tv-perfis-kids nav-focusable" data-nav="true" data-acao="kids">Perfil Kids: ${this.kids ? 'ligado' : 'desligado'}</div>
-      ${this.kids ? `<div class="tv-perfis-sub">Só filmes e séries até 12 anos, nada adulto. ${p?.kids ? 'Para trocar o código, preencha os dois campos.' : 'Escolha um código de 4 números para sair do Kids.'}</div>
-      <div class="tv-perfis-kids-codigos">
-        <input id="perfil-cod1" class="tv-campo nav-focusable" data-nav="true" type="password" inputmode="numeric" maxlength="4" placeholder="Código" />
-        <input id="perfil-cod2" class="tv-campo nav-focusable" data-nav="true" type="password" inputmode="numeric" maxlength="4" placeholder="Repita o código" />
-      </div>` : ''}`}
+      ${this.kids ? `<div class="tv-perfis-kids nav-focusable" data-nav="true" data-acao="idade">Faixa etária: ${rotuloIdade(this.idade)}</div>` : ''}`}
+      <div class="tv-perfis-sub">${this.kids ? 'Só filmes e séries na faixa escolhida, nada adulto. Sair do Kids pede o código de 4 números.' : 'PIN do perfil (opcional): 4 números para entrar, editar e apagar este perfil.'}${p?.codigo ? ' Para trocar, preencha os dois campos.' : ''}</div>
+      ${this.tirarPin ? '<div class="tv-perfis-sub">O PIN sai ao salvar.</div>' : `<div class="tv-perfis-kids-codigos">
+        <input id="perfil-cod1" class="tv-campo nav-focusable" data-nav="true" type="password" inputmode="numeric" maxlength="4" placeholder="${this.kids ? 'Código' : 'PIN'}" />
+        <input id="perfil-cod2" class="tv-campo nav-focusable" data-nav="true" type="password" inputmode="numeric" maxlength="4" placeholder="Repita" />
+      </div>`}
+      ${p?.codigo && !this.kids ? `<div class="tv-perfis-kids nav-focusable" data-nav="true" data-acao="tirarpin">${this.tirarPin ? 'Manter o PIN' : 'Tirar o PIN'}</div>` : ''}
       <div class="tv-perfis-acoes">
         <div class="tv-btn nav-focusable" data-nav="true" data-acao="salvar">Salvar</div>
         <div class="tv-btn nav-focusable" data-nav="true" data-acao="cancelar">Cancelar</div>
@@ -213,8 +221,22 @@ export class PerfisScreen {
         if (a === 'cancelar') { this.modo = 'gerenciar'; this.desenhar(); return; }
         if (a === 'kids') {
           this.kids = !this.kids;
+          this.tirarPin = false;
           this.desenharEdicao();
           SpatialNav.focus(this.element.querySelector<HTMLElement>('[data-acao="kids"]'));
+          return;
+        }
+        if (a === 'idade') {
+          const i = IDADES_KIDS.indexOf(this.idade as typeof IDADES_KIDS[number]);
+          this.idade = IDADES_KIDS[(i + 1) % IDADES_KIDS.length];
+          this.desenharEdicao();
+          SpatialNav.focus(this.element.querySelector<HTMLElement>('[data-acao="idade"]'));
+          return;
+        }
+        if (a === 'tirarpin') {
+          this.tirarPin = !this.tirarPin;
+          this.desenharEdicao();
+          SpatialNav.focus(this.element.querySelector<HTMLElement>('[data-acao="tirarpin"]'));
           return;
         }
         if (a === 'apagar' && p) {
@@ -236,19 +258,18 @@ export class PerfisScreen {
             SpatialNav.focus(campo);
             return;
           }
-          let kidsArg: { codigo: string } | null | undefined;
-          if (this.kids) {
-            const c1 = (this.element.querySelector<HTMLInputElement>('#perfil-cod1')?.value || '').trim();
-            const c2 = (this.element.querySelector<HTMLInputElement>('#perfil-cod2')?.value || '').trim();
-            const precisa = !(p?.kids && p.codigo);
-            if (c1 || c2 || precisa) {
-              if (!/^\d{4}$/.test(c1)) { this.element.querySelector('#perfil-aviso')!.textContent = 'O código do Kids tem 4 números.'; return; }
-              if (c1 !== c2) { this.element.querySelector('#perfil-aviso')!.textContent = 'Os dois códigos não são iguais.'; return; }
-              kidsArg = { codigo: c1 };
-            }
-          } else if (p?.kids) kidsArg = null;
-          if (p) editar(p.id, nome, this.avatar, kidsArg);
-          else criar(nome, this.avatar, kidsArg ?? undefined);
+          const c1 = (this.element.querySelector<HTMLInputElement>('#perfil-cod1')?.value || '').trim();
+          const c2 = (this.element.querySelector<HTMLInputElement>('#perfil-cod2')?.value || '').trim();
+          const aviso = this.element.querySelector('#perfil-aviso')!;
+          let codigo: string | null | undefined;
+          if (c1 || c2 || (this.kids && !p?.codigo)) {
+            if (!/^\d{4}$/.test(c1)) { aviso.textContent = this.kids ? 'O código do Kids tem 4 números.' : 'O PIN tem 4 números.'; return; }
+            if (c1 !== c2) { aviso.textContent = 'Os dois números não são iguais.'; return; }
+            codigo = c1;
+          } else if (this.tirarPin && p?.codigo && !this.kids) codigo = null;
+          const opcoes = { kids: this.kids, idadeMax: this.idade, codigo };
+          if (p) editar(p.id, nome, this.avatar, opcoes);
+          else criar(nome, this.avatar, opcoes);
           this.modo = 'gerenciar';
           this.desenhar();
         }

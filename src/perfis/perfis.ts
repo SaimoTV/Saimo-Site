@@ -20,8 +20,23 @@ export interface Perfil {
   em: number;
   /** Perfil infantil: só o que é liberado (perfis/kids.ts), e sair dele pede o código. */
   kids?: boolean;
-  /** SHA-256 de `saimo-kids:<id>:<código>`; o código em si nunca é guardado. */
+  /** PIN do perfil (qualquer um; no Kids é obrigatório): SHA-256 de `saimo-kids:<id>:<4 dígitos>`; o PIN em si nunca é guardado. */
   codigo?: string;
+  /** Só no Kids: faixa etária (0 = Livre, 10, 12, 14 ou 16). Ausente ou inválido = 12. */
+  idadeMax?: number;
+}
+
+/** Faixas do Kids; 0 é Livre. */
+export const IDADES_KIDS = [0, 10, 12, 14, 16] as const;
+export const IDADE_KIDS_PADRAO = 12;
+
+export function idadeValida(n: unknown): n is number {
+  return typeof n === 'number' && (IDADES_KIDS as readonly number[]).includes(n);
+}
+
+/** Faixa etária do perfil Kids `p` (padrão 12). */
+export function idadeMaxDe(p: Pick<Perfil, 'idadeMax'>): number {
+  return idadeValida(p.idadeMax) ? p.idadeMax : IDADE_KIDS_PADRAO;
 }
 
 export interface Remocao { id: string; em: number }
@@ -35,15 +50,41 @@ export function hashCodigo(id: string, codigo: string): string {
   return sha256(`saimo-kids:${id}:${codigo}`);
 }
 
-/** Código de 4 dígitos do perfil Kids confere? Perfil comum: sempre. */
+/** PIN de 4 dígitos do perfil confere? Perfil sem PIN: sempre. */
 export function conferirCodigo(p: Perfil, codigo: string): boolean {
-  if (!p.kids || !p.codigo) return true;
+  if (!p.codigo) return true;
   return hashCodigo(p.id, codigo) === p.codigo;
 }
 
-/** Sair deste perfil (ou editar, ou abrir os Ajustes) pede o código? */
+/** O perfil tem PIN (comum ou Kids)? Entrar, editar e apagar pedem. */
+export function temPin(p: Perfil): boolean {
+  return !!p.codigo;
+}
+
+/** Perfil Kids trancado: sair dele e abrir os Ajustes pedem o código (o PIN de perfil comum não). */
 export function pedeCodigo(p: Perfil): boolean {
   return !!p.kids && !!p.codigo;
+}
+
+export interface OpcoesPerfil {
+  kids?: boolean;
+  idadeMax?: number;
+  /** 4 dígitos. Em `editar`: ausente mantém o PIN, `null` tira (não vale no Kids). */
+  codigo?: string | null;
+}
+
+function aplicarOpcoes(p: Perfil, o: OpcoesPerfil): Perfil {
+  const novo: Perfil = { ...p };
+  const pin = typeof o.codigo === 'string' && /^\d{4}$/.test(o.codigo) ? hashCodigo(p.id, o.codigo) : null;
+  if (pin) novo.codigo = pin;
+  else if (o.codigo === null) delete novo.codigo;
+  if (o.kids !== undefined) {
+    if (o.kids && p.id !== PRINCIPAL && novo.codigo) {
+      novo.kids = true;
+      novo.idadeMax = idadeValida(o.idadeMax) ? o.idadeMax : idadeMaxDe(p);
+    } else { delete novo.kids; delete novo.idadeMax; }
+  }
+  return novo;
 }
 
 /** Os avatares, na ordem da grade (ids de SaimoPlayer/docs/avatares/ids.txt). */
@@ -138,30 +179,25 @@ function novoId(): string {
   return 'p' + Array.from(bytes, (b) => letras[b % letras.length]).join('');
 }
 
-export function criar(nome: string, avatar: string, kids?: { codigo: string }): Perfil | null {
+export function criar(nome: string, avatar: string, opcoes: OpcoesPerfil = {}): Perfil | null {
   const lista = perfis();
   const limpo = limparNome(nome);
   if (!limpo || lista.length >= MAX_PERFIS) return null;
-  const id = novoId();
-  const p: Perfil = { id, nome: limpo, avatar, em: Date.now() };
-  if (kids && /^\d{4}$/.test(kids.codigo)) { p.kids = true; p.codigo = hashCodigo(id, kids.codigo); }
+  const p = aplicarOpcoes({ id: novoId(), nome: limpo, avatar, em: Date.now() }, opcoes);
+  if (opcoes.kids && !p.kids) return null; // Kids sem código não existe
   gravar([...lista, p]);
   return p;
 }
 
-/**
- * Muda nome e avatar. `kids`: undefined mantém como está; `null` tira o Kids;
- * `{ codigo }` liga (ou troca o código).
- */
-export function editar(id: string, nome: string, avatar: string, kids?: { codigo: string } | null): void {
+/** Muda nome, avatar, PIN e Kids (ver `OpcoesPerfil`). */
+export function editar(id: string, nome: string, avatar: string, opcoes: OpcoesPerfil = {}): void {
   const limpo = limparNome(nome);
   if (!limpo) return;
   gravar(perfis().map((p) => {
     if (p.id !== id) return p;
-    const novo: Perfil = { ...p, nome: limpo, avatar, em: Date.now() };
-    if (kids === null) { delete novo.kids; delete novo.codigo; }
-    else if (kids && /^\d{4}$/.test(kids.codigo) && id !== PRINCIPAL) { novo.kids = true; novo.codigo = hashCodigo(id, kids.codigo); }
-    return novo;
+    // Kids não perde o código: trocar sim, tirar não (tirar o PIN tira o Kids junto só se pedirem kids:false).
+    const o = p.kids && opcoes.codigo === null && opcoes.kids !== false ? { ...opcoes, codigo: undefined } : opcoes;
+    return aplicarOpcoes({ ...p, nome: limpo, avatar, em: Date.now() }, o);
   }));
 }
 
@@ -316,7 +352,10 @@ export function mesclarPerfis(remotos: Perfil[], remocoes: Remocao[]): Set<strin
     const limpo = limparNome(String(p.nome ?? '')) || 'Perfil';
     const avatar = (AVATARES as readonly string[]).includes(p.avatar) ? p.avatar : 'gato';
     const novo: Perfil = { id: p.id, nome: limpo, avatar, em };
-    if (p.kids && p.id !== PRINCIPAL) { novo.kids = true; if (p.codigo) novo.codigo = String(p.codigo); }
+    const codigo = typeof p.codigo === 'string' && /^[0-9a-f]{64}$/i.test(p.codigo) ? p.codigo.toLowerCase() : '';
+    if (codigo) novo.codigo = codigo;
+    // Kids sem código não existe.
+    if (p.kids && p.id !== PRINCIPAL && codigo) { novo.kids = true; novo.idadeMax = idadeValida(p.idadeMax) ? p.idadeMax : IDADE_KIDS_PADRAO; }
     const i = lista.findIndex((x) => x.id === p.id);
     if (i < 0) {
       if (lista.length >= MAX_PERFIS) continue;
