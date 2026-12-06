@@ -4,6 +4,8 @@
     "/api/stream",
     "/api/stream/*",
     "/api/resolve-vod",
+    "/api/atualizacoes",
+    "/api/versao",
     "/api/events",
     "/tvbox",
     "/celular",

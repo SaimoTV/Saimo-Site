@@ -193,3 +193,8 @@ Continuar de série (3.5.6, 03/12): o botão da ficha abre o episódio salvo no 
 Ficha das TVs (`FichaScreen`): dados do TMDB (duração, direção, classificação...), temporadas numa fileira que rola, episódios com a imagem do próprio episódio e elenco que abre a tela do ator (`AtorScreen`: o que a pessoa tem no seu acervo, cruzando pelo id do TMDB).
 
 Guia de programação nas TVs: no Ao vivo, o botão verde (ou GUIDE) abre o guia completo do canal (o que está no ar e tudo o que vem depois, com rolagem); o guia é lido de `epg-leve.json` e só é baixado de novo depois de 2 h.
+
+## Versão na página de download (06/12/2026)
+
+- `functions/api/versao.ts`: o site entrega o `versao.json` da última release (cache de 5 min na borda). O navegador não lê o arquivo direto do GitHub (sem CORS) e a API do GitHub limita 60 pedidos/hora por IP: com o limite estourado a página ficava em "Não consegui buscar o download". `URL_VERSAO` (src/services/versao.ts) aponta para `/api/versao`.
+- `public/_routes.json` inclui `/api/versao` e `/api/atualizacoes`: sem a rota listada, a função não roda e o Pages devolve o index.html.

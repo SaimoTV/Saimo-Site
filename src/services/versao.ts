@@ -30,9 +30,15 @@ export interface Versao {
 /** O repositório dos downloads — o único nome escrito no site. */
 export const REPO_DOWNLOADS = 'SaimoTV/saimo-downloads';
 
-/** versao.json anexado à última release (não depende de endereço de lista). */
+/**
+ * versao.json da última release, pelo próprio site (functions/api/versao.ts): o GitHub não
+ * libera o download ao navegador e a API dele limita pedidos por IP. Fora do site (TVs
+ * Samsung/LG, app empacotado) o endereço relativo não existe: aí vai o do site oficial.
+ */
 export const URL_VERSAO =
-  `https://github.com/${REPO_DOWNLOADS}/releases/latest/download/versao.json`;
+  typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && /saimo-tv\.(com\.br|pages\.dev)$/.test(location.hostname)
+    ? '/api/versao'
+    : 'https://saimo-tv.com.br/api/versao';
 
 /** Última release do repositório, com o nome e o endereço de cada anexo. */
 export const URL_RELEASE = `https://api.github.com/repos/${REPO_DOWNLOADS}/releases/latest`;
