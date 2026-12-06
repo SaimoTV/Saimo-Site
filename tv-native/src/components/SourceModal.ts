@@ -69,7 +69,8 @@ export class SourceModal {
         const isString = typeof v === 'string';
         const opt = !isString ? (v as SourceModalOption) : null;
         const primaryLabel = opt?.label || `Fonte ${idx + 1}`;
-        const badgeText = opt?.badge || opt?.quality || 'HD';
+        // Fonte de filme sem resolução conhecida fica sem selo (antes todas diziam "HD").
+        const badgeText = opt ? (opt.badge || opt.quality || '') : 'HD';
         const detailText = opt?.detail || '';
 
         const btn = document.createElement('div');
@@ -93,7 +94,7 @@ export class SourceModal {
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; min-width:0;">
             <span style="font-weight:700;">${isActive ? '✓ ' : ''}${safeLabel}</span>
             ${safeDetail ? `<span style="font-size:14px; color:#cbd5e1;">${safeDetail}</span>` : ''}
-            <span style="font-size:13px; background:rgba(255,255,255,0.15); padding:2px 8px; border-radius:6px; color:#ffffff;">${safeBadge}</span>
+            ${safeBadge ? `<span style="font-size:13px; background:rgba(255,255,255,0.15); padding:2px 8px; border-radius:6px; color:#ffffff;">${safeBadge}</span>` : ''}
             ${isActive ? '<span style="font-size:13px; color:#0b0e14; font-weight:700; background:#00e3ff; padding:2px 8px; border-radius:6px;">EM USO</span>' : ''}
           </div>
         `;

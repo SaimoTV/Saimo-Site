@@ -335,7 +335,7 @@ export class FichaScreen {
                 detail: matched.detail,
                 badge: matched.badge || matched.addonName,
               }
-            : { url, label: `Fonte ${idx + 1}`, quality: Api.qualidadeDe(url)?.toUpperCase() ?? 'HD' };
+            : { url, label: `Fonte ${idx + 1}`, quality: Api.qualidadeDe(url) ?? '' };
         });
         this.sourceModal.open(item.title, opts, 0, (idx) => {
           State.currentVariantIndex = idx;

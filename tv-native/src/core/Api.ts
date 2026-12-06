@@ -484,7 +484,9 @@ export class Api {
 
   /** A qualidade anunciada de uma fonte ("4k"…), quando a lista diz. */
   static qualidadeDe(url: string): string | undefined {
-    return this.marcasCache?.get(url);
+    const q = this.marcasCache?.get(url);
+    const selos: Record<string, string> = { '4k': '4K', uhd: '4K', fhd: 'Full HD', hd: 'HD', sd: 'SD', hdr: 'HDR' };
+    return q ? selos[q] : undefined;
   }
 
   /** Ordem de preferência, a mesma do Mac e dos outros apps: 4K, FHD/HDR, sem marca, HD, SD. */
