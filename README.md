@@ -209,6 +209,8 @@ Continuar de série (3.5.6, 03/12): o botão da ficha abre o episódio salvo no 
 
 Ficha das TVs (`FichaScreen`): dados do TMDB (duração, direção, classificação...), temporadas numa fileira que rola, episódios com a imagem do próprio episódio e elenco que abre a tela do ator (`AtorScreen`: o que a pessoa tem no seu acervo, cruzando pelo id do TMDB).
 
+LG webOS 4.x (Chromium 53, 3.5.11): na ficha de série as temporadas e os episódios subiam por cima do título, da sinopse e dos botões, porque os filhos da coluna flex de altura fixa encolhiam até 0. `tv-box.css` põe `flex-shrink: 0` nos filhos de `.tv-ficha-content`, `.tv-ficha-top` e `.tv-ficha-main` (testado numa LG 65UK6540, webOS 4.4; sem efeito nas TVs novas).
+
 Guia de programação nas TVs: no Ao vivo, o botão verde (ou GUIDE) abre o guia completo do canal (o que está no ar e tudo o que vem depois, com rolagem); o guia é lido de `epg-leve.json` e só é baixado de novo depois de 2 h.
 
 ## Versão na página de download (06/12/2026)

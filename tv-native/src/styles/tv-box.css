@@ -400,6 +400,10 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 /* Ficha: o conteúdo rola (dados, temporadas, episódios, elenco, parecidos) */
 .tv-ficha-content { overflow-y: auto; overflow-x: hidden; height: 100%; scrollbar-width: none; padding-bottom: 120px; }
 .tv-ficha-content::-webkit-scrollbar { display: none; }
+/* Chromium 53 (LG webOS 4.x): numa coluna flex de altura fixa os filhos encolhem
+   até 0 e as temporadas/episódios sobem por cima do título, da sinopse e dos
+   botões. Nada aqui deve encolher: quem rola é o .tv-ficha-content. */
+.tv-ficha-content > *, .tv-ficha-top > *, .tv-ficha-main > * { flex-shrink: 0; }
 .tv-ficha-synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; max-width: 1250px; font-size: 28px; line-height: 40px; border-radius: 12px; padding: 4px 8px; margin-left: -8px; }
 .tv-ficha-synopsis.nav-focused, .tv-ficha-synopsis:focus { outline: 3px solid #00e3ff; background: rgba(255,255,255,.08); }
 .tv-ficha-extras { display: flex; flex-wrap: wrap; gap: 8px 36px; margin-top: 18px; max-width: 1250px; }
