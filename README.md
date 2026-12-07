@@ -220,3 +220,5 @@ Guia de programação nas TVs: no Ao vivo, o botão verde (ou GUIDE) abre o guia
 
 - `functions/api/versao.ts`: o site entrega o `versao.json` da última release (cache de 5 min na borda). O navegador não lê o arquivo direto do GitHub (sem CORS) e a API do GitHub limita 60 pedidos/hora por IP: com o limite estourado a página ficava em "Não consegui buscar o download". `URL_VERSAO` (src/services/versao.ts) aponta para `/api/versao`.
 - `public/_routes.json` inclui `/api/versao` e `/api/atualizacoes`: sem a rota listada, a função não roda e o Pages devolve o index.html.
+
+Legenda nas TVs Samsung/LG (3.5.11): a caixa de fundo (translúcida ou preta) vai no texto da fala (`span` inline com `box-decoration-break: clone`), não no bloco da legenda: no bloco de 84% da largura ela aparecia mesmo sem fala e a legenda com fundo saía da área visível. O bloco tem `max-height: 40%` e `overflow: hidden`.

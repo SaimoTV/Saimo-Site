@@ -97,6 +97,8 @@ export class PlayerScreen {
   private currentSubCues: SubCue[] = [];
   private subTimer: any = null;
   private subOverlayEl: HTMLElement;
+  /** O texto da fala: o fundo (caixa) vai nele, abraçando só as letras. */
+  private subTextoEl: HTMLElement;
   private subtitleModal = new Escolha();
 
   constructor(player: TVPlayerInstance) {
@@ -141,6 +143,8 @@ export class PlayerScreen {
     this.subOverlayEl.style.cssText =
       'position:fixed; left:8%; right:8%; bottom:120px; text-align:center; pointer-events:none; z-index:45; font-size:36px; line-height:1.35; font-weight:700; color:#fff; text-shadow:0 2px 6px #000, 0 0 12px rgba(0,0,0,.95); white-space:pre-line;';
 
+    this.subTextoEl = document.createElement('span');
+    this.subOverlayEl.appendChild(this.subTextoEl);
     this.element.appendChild(this.subOverlayEl);
     this.element.appendChild(this.osd.getElement());
     this.element.appendChild(this.sourceModal.getElement());
@@ -370,7 +374,7 @@ export class PlayerScreen {
     this.subTimer = null;
     this.currentSubCues = [];
     this.currentExtSubIndex = -1;
-    this.subOverlayEl.textContent = '';
+    this.subTextoEl.textContent = '';
   }
 
   private async activateExternalSubtitle(idx: number) {
@@ -394,8 +398,9 @@ export class PlayerScreen {
             break;
           }
         }
-        if (this.subOverlayEl.textContent !== activeText) {
-          this.subOverlayEl.textContent = activeText;
+        if (this.subTextoEl.textContent !== activeText) {
+          this.subTextoEl.textContent = activeText;
+          this.subTextoEl.style.display = activeText ? '' : 'none';
         }
       }, 250);
     } catch {
@@ -503,12 +508,18 @@ export class PlayerScreen {
     const tamanho = { pequena: 28, media: 36, grande: 48, enorme: 60 }[e.tamanho];
     const cor = { branco: '#ffffff', amarelo: '#ffe14d', ciano: '#4fe3d0', verde: '#7ee787' }[e.cor];
     const fonte = { padrao: 'inherit', classica: 'Georgia, serif', mono: 'monospace', arredondada: '"Trebuchet MS", sans-serif' }[e.fonte];
-    const fundo = e.fundo === 'preto' ? 'background:#000;padding:2px 14px;border-radius:6px;'
-      : e.fundo === 'translucido' ? 'background:rgba(0,0,0,.72);padding:2px 14px;border-radius:6px;' : '';
+    // A caixa vai no texto (inline, uma por linha), não no bloco inteiro: no
+    // bloco, de 84% da largura, ela aparecia mesmo sem fala e com o padding a
+    // legenda passava da borda da tela nas TVs.
+    const caixa = e.fundo === 'preto' ? '#000' : e.fundo === 'translucido' ? 'rgba(0,0,0,.72)' : '';
     const sombra = e.fundo === 'sombra' || e.fundo === 'nenhum' ? 'text-shadow:0 0 4px #000,0 0 4px #000,2px 2px 3px #000,-2px -2px 3px #000;' : 'text-shadow:none;';
     const posicao = e.posicao === 'topo' ? 'top:90px;' : e.posicao === 'alto' ? 'bottom:260px;' : 'bottom:120px;';
     this.subOverlayEl.style.cssText =
-      `position:fixed; left:8%; right:8%; ${posicao} text-align:center; pointer-events:none; z-index:45; font-size:${tamanho}px; line-height:1.35; font-weight:700; color:${cor}; font-family:${fonte}; ${sombra} ${fundo} white-space:pre-line;`;
+      `position:fixed; left:8%; right:8%; ${posicao} text-align:center; pointer-events:none; z-index:45; font-size:${tamanho}px; line-height:1.45; font-weight:700; color:${cor}; font-family:${fonte}; ${sombra} white-space:pre-line; overflow:hidden; max-height:40%;`;
+    this.subTextoEl.style.cssText = caixa
+      ? `background:${caixa}; padding:0 .35em; border-radius:6px; -webkit-box-decoration-break:clone; box-decoration-break:clone;`
+      : '';
+    if (!this.subTextoEl.textContent) this.subTextoEl.style.display = 'none';
   }
 
   seekDelta(deltaSec: number) {
