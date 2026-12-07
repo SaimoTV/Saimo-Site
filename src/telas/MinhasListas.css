@@ -10,3 +10,6 @@
 .minhas-listas-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .minhas-listas-acoes .listas-botao { padding: 6px 12px; font-size: 0.8rem; }
 .minhas-listas-acoes .listas-botao.perigo { color: #fca5a5; }
+
+/* Link da lista à vista (para conferir; Editar troca). */
+.minhas-listas-link { display: block; max-width: 520px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: .7; font-size: .85em; }

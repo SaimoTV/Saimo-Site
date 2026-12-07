@@ -17,6 +17,7 @@ import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
 import { useTemAddons } from './services/addons';
 import { useTemMinhasListas } from './hooks/useTemMinhasListas';
+import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
 import { EscolhaPerfil } from './perfis/EscolhaPerfil';
 import { BoasVindas } from './conta/BoasVindas';
@@ -551,7 +552,8 @@ function MoviesPage() {
   const { isAdultUnlocked } = useAdultMode();
   const { filmes } = useListas();
   const temAddons = useTemAddons();
-  const podeVerVod = Boolean(filmes) || temAddons;
+  const temVodListas = useTemVodDeListas();
+  const podeVerVod = Boolean(filmes) || temAddons || temVodListas;
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [seriesInfo, setSeriesInfo] = useState<SeriesEpisodeInfo | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);

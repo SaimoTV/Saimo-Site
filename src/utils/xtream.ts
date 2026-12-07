@@ -11,7 +11,9 @@
 // Compartilhado pelo site e pelos apps da Samsung e da LG.
 //
 // A senha nunca é mostrada de volta nem entra em log ou em mensagem de erro.
-import type { CanalLido as CanalM3U } from './leitorM3u';
+import type { CanalLido as CanalM3U } from './leitorM3u.ts';
+import { ehRestrito } from './leitorM3u.ts';
+import type { ItemVodM3u } from './classificarM3u.ts';
 
 /** Chave de comparação do nome (a mesma de leitorM3u: sem acentos, só a-z e 0-9). */
 const chave = (nome: string) => nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -122,6 +124,36 @@ export function canaisDaApi(conta: ContaXtream, streams: string, cats: string, l
     else porNome.set(k, { ...antigo, grupo: antigo.grupo ?? grupo, logo: antigo.logo ?? logo, fontes: [...antigo.fontes, ...fontes] });
   }
   return [...porNome.values()];
+}
+
+/** `get_vod_streams` + `get_vod_categories` → filmes prontos para o acervo On Demand. */
+export function filmesDaApi(conta: ContaXtream, streams: string, cats: string, limite = 60000): ItemVodM3u[] {
+  let lista: any[];
+  try { lista = JSON.parse(streams); } catch { return []; }
+  if (!Array.isArray(lista)) return [];
+  const mapa = categorias(cats);
+  const saida: ItemVodM3u[] = [];
+  for (const o of lista) {
+    if (saida.length >= limite) break;
+    const id = String(o?.stream_id ?? '').trim();
+    if (!id) continue;
+    const nome = String(o?.name ?? o?.title ?? '').trim();
+    if (!nome) continue;
+    const ext = String(o?.container_extension ?? 'mp4').trim().replace(/^\.+/, '') || 'mp4';
+    const grupo = mapa.get(String(o?.category_id ?? '')) || 'Filmes';
+    // Adulto fica fora do acervo (como no M3U): o site não tem onde escondê-lo atrás do parental.
+    if (String(o?.is_adult ?? '0') === '1' || ehRestrito({ nome, grupo })) continue;
+    const icone = String(o?.stream_icon ?? o?.cover ?? '').trim();
+    const logo = /^https?:/i.test(icone) ? icone : null;
+    saida.push({
+      tipo: 'filme',
+      nome,
+      grupo,
+      url: urlFilme(conta, id, ext),
+      logo,
+    });
+  }
+  return saida;
 }
 
 /** Entra na conta e devolve os canais. Erros em português, sem o link nem a senha. */

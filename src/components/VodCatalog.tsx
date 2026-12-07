@@ -25,6 +25,7 @@ import { createPortal } from 'react-dom';
 import type { Movie, MovieSource, SeriesEpisodeInfo } from '../types/movie';
 import { ehTv } from '../plataforma/tv';
 import { linkFilmes } from '../services/listas';
+import { assinaturaVodListas, temVodDeListas, useTemVodDeListas } from '../services/minhasListas';
 import {
   discoveryToItemDestaque,
   discoverTmdbPopular,
@@ -334,7 +335,10 @@ export function VodCatalog({
   // Cache do On Demand: o que foi carregado da última vez aparece na hora (da
   // memória e, as fileiras, do armazenamento); a busca por novidade roda em
   // segundo plano e só troca o que mudou.
-  const guardado = useMemo(() => lerCacheOnDemand(linkFilmes()), []);
+  const temVodListas = useTemVodDeListas();
+  const temSaimoFilmes = Boolean(linkFilmes());
+  const chaveCacheVod = `${linkFilmes()}|${assinaturaVodListas()}`;
+  const guardado = useMemo(() => lerCacheOnDemand(chaveCacheVod), [chaveCacheVod]);
   const [filasDestaque, setFilasDestaqueBruto] = useState<FilaDestaque[]>(guardado.filasDestaque ?? []);
   const [generos, setGenerosBruto] = useState<Generos | null>(guardado.generos ?? null);
   const [gavetas, setGavetasBruto] = useState<Gaveta[]>(guardado.gavetas ?? []);
@@ -437,7 +441,7 @@ export function VodCatalog({
     setFontesAbertas(null);
     setModalCarregando(true);
     const tentativa = ++aberturaRef.current;
-    const temLista = Boolean(linkFilmes());
+    const temLista = Boolean(linkFilmes()) || temVodDeListas();
 
     try {
       if (!item.serie) {
@@ -635,10 +639,10 @@ export function VodCatalog({
     [abrirItem],
   );
 
-  // Carregamento principal (catálogo Saimo + trilhos de Addons / TMDB Discovery)
+  // Carregamento principal (catálogo Saimo + listas M3U + trilhos de Addons / TMDB Discovery)
   const addons = useAddons();
   const temAddons = useTemAddons();
-  const temListaFilmes = Boolean(linkFilmes());
+  const temListaFilmes = temSaimoFilmes || temVodListas;
 
   useEffect(() => {
     let ativo = true;
@@ -732,7 +736,7 @@ export function VodCatalog({
       ativo = false;
       clearTimeout(timerBusca);
     };
-  }, [temListaFilmes, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+  }, [temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
 
   // Títulos do acervo em cada categoria. Animes e doramas somam-se às coleções
   // (sem repetir o que a coleção já tem); novelas e kids vêm só do acervo.
@@ -762,10 +766,10 @@ export function VodCatalog({
 
   // Totais para exibição nos cartões de categoria e Hero
   const contagens = useMemo(() => {
-    const totalFilmes = gavetas.reduce((acc, g) => acc + (g.filmes || 0), 0) || todosFilmes.length || 24500;
-    const totalSeries = gavetas.reduce((acc, g) => acc + (g.series || 0), 0) || todasSeries.length || 7200;
-    const totalAnimes = animesColecao.length + acervoDaSecao.animes.length || 1050;
-    const totalDoramas = doramasColecao.length + acervoDaSecao.doramas.length || 580;
+    const totalFilmes = gavetas.reduce((acc, g) => acc + (g.filmes || 0), 0) || todosFilmes.length || (temSaimoFilmes ? 24500 : 0);
+    const totalSeries = gavetas.reduce((acc, g) => acc + (g.series || 0), 0) || todasSeries.length || (temSaimoFilmes ? 7200 : 0);
+    const totalAnimes = animesColecao.length + acervoDaSecao.animes.length || (temSaimoFilmes ? 1050 : 0);
+    const totalDoramas = doramasColecao.length + acervoDaSecao.doramas.length || (temSaimoFilmes ? 580 : 0);
     const totalExtras = gavetas.reduce((acc, g) => acc + (g.reservados || 0), 0);
     const totalGeral = totalFilmes + totalSeries + totalAnimes + totalDoramas;
     return {

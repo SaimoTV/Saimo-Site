@@ -10,7 +10,9 @@ import { BarraTopo } from '../components/BarraTopo';
 import { CartaoCapa, CartaoLargo, Fileira, Heroi, SemLista } from '../components/Telas';
 import { useCanais } from '../hooks/useCanais';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useTemMinhasListas } from '../hooks/useTemMinhasListas';
 import { useListas } from '../services/listas';
+import { assinaturaVodListas, useTemVodDeListas } from '../services/minhasListas';
 import {
   discoveryToItemDestaque,
   discoverTmdbPopular,
@@ -34,6 +36,10 @@ export function Inicio() {
   const abrirVod = useAbrirVod();
   const canais = useCanais();
   const links = useListas();
+  const temMinhas = useTemMinhasListas();
+  const temVodListas = useTemVodDeListas();
+  const temVod = Boolean(links.filmes) || temVodListas;
+  const assinaturaVod = assinaturaVodListas();
   const addons = useAddons();
   const temAddons = useTemAddons();
   const [filas, setFilas] = useState<FilaDestaque[]>([]);
@@ -46,7 +52,7 @@ export function Inicio() {
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const base = links.filmes ? await destaques().catch(() => [] as FilaDestaque[]) : ([] as FilaDestaque[]);
+      const base = temVod ? await destaques().catch(() => [] as FilaDestaque[]) : ([] as FilaDestaque[]);
       if (!vivo) return;
       if (!temAddons) {
         setFilas(base);
@@ -54,11 +60,11 @@ export function Inicio() {
       }
       const [addonRails, tmdbRails] = await Promise.all([
         loadAddonCatalogRails(4).catch(() => []),
-        !links.filmes ? discoverTmdbPopular().catch(() => []) : Promise.resolve([]),
+        !temVod ? discoverTmdbPopular().catch(() => []) : Promise.resolve([]),
       ]);
       if (!vivo) return;
       const extras: FilaDestaque[] = addonRails.map((r) => ({ titulo: r.titulo, itens: r.itens }));
-      if (!links.filmes) {
+      if (!temVod) {
         for (const r of tmdbRails) {
           extras.push({ titulo: r.title, itens: r.items.map(discoveryToItemDestaque) });
         }
@@ -66,7 +72,7 @@ export function Inicio() {
       setFilas([...base, ...extras]);
     })();
     return () => { vivo = false; };
-  }, [links.filmes, temAddons, addons]);
+  }, [temVod, assinaturaVod, temAddons, addons]);
 
   // Ajustes > Ao iniciar > último canal: só na entrada da visita, para o botão
   // Início continuar levando ao Início.
@@ -112,8 +118,8 @@ export function Inicio() {
       <BarraTopo />
       <Heroi item={heroi} />
 
-      {!links.canais && !temAddons && <SemLista tipo="canais" />}
-      {!links.filmes && !temAddons && <SemLista tipo="filmes" />}
+      {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
+      {!temVod && !temAddons && <SemLista tipo="filmes" />}
 
       {andamento.length > 0 && (
         <Fileira titulo="Continue assistindo">

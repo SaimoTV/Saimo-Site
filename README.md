@@ -97,6 +97,8 @@ Em Ajustes, a pessoa cola o link de uma lista `.m3u` comum (ou escolhe um arquiv
 - Download e armazenamento: `src/services/minhasListas.ts`. Tenta direto; se o servidor não liberar CORS, usa `/api/proxy?raw=1` (`functions/api/proxy.ts`).
 - Tela: `src/telas/MinhasListas.tsx`.
 
+**Site (3.5.11):** filmes e séries da lista vão para Filmes e Séries (`src/utils/classificarM3u.ts`: separa canal, filme e episódio pelo endereço, pelo `tvg-type` e pelo nome, agrupa versões e temporadas; testes em `tests/classificarM3u.test.mjs`); os canais entram nas categorias do Saimo quando existem, senão nas da lista. Conta Xtream: canais e filmes pela API, episódios pelo M3U completo da conta. Adulto (categoria ou `is_adult`) fica fora do acervo. Cada lista mostra o link e tem **Editar** (`editarLista`: link novo é baixado antes; o antigo vai para as remoções). Link repetido é recusado.
+
 **TVs Samsung e LG (tv-native, 3.5.11):** filmes e séries da lista vão para o On Demand, na aba "Minhas listas" (e duas fileiras no topo de "Todos"); os canais ao vivo continuam no Ao vivo.
 - Conta Xtream (`get.php`/`player_api.php`): filmes e séries pela API (`get_vod_streams`, `get_series` e categorias); episódios só ao abrir a série (`get_series_info`). Atualiza a cada 12 h.
 - Lista `.m3u` comum: item com endereço `/movie/…` vira filme e `/series/…` vira episódio (série agrupada pelo nome antes de `S01E01`); sai dos canais.

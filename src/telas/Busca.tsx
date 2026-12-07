@@ -7,7 +7,9 @@ import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
 import { CampoBusca, CartaoCapa, CartaoLargo, Fileira, SemLista } from '../components/Telas';
 import { useCanais } from '../hooks/useCanais';
+import { useTemMinhasListas } from '../hooks/useTemMinhasListas';
 import { useListas } from '../services/listas';
+import { assinaturaVodListas, useTemVodDeListas } from '../services/minhasListas';
 import {
   discoveryToItemDestaque,
   metaPreviewToItemDestaque,
@@ -34,9 +36,13 @@ export function Busca() {
   const abrirVod = useAbrirVod();
   const canais = useCanais();
   const links = useListas();
+  const temMinhas = useTemMinhasListas();
+  const temVodListas = useTemVodDeListas();
+  const temVod = Boolean(links.filmes) || temVodListas;
+  const assinaturaVod = assinaturaVodListas();
   const addons = useAddons();
   const temAddons = useTemAddons();
-  const podeVod = Boolean(links.filmes) || temAddons;
+  const podeVod = temVod || temAddons;
   const [termo, setTermo] = useState('');
   const [acervo, setAcervo] = useState<ItemDestaque[]>([]);
   const [colecoes, setColecoes] = useState<{ animes: SerieColecao[]; doramas: SerieColecao[] } | null>(null);
@@ -50,11 +56,12 @@ export function Busca() {
   const t = termo.trim();
 
   useEffect(() => {
-    // Sem endereço de filmes não há o que carregar do catálogo M3U/Saimo.
-    if (!links.filmes) return;
+    if (!temVod) return;
     void lerGeneros().then(setFichas);
-    void Promise.all([colecao('animes'), colecao('doramas')]).then(([animes, doramas]) => setColecoes({ animes, doramas }));
-  }, [links.filmes]);
+    if (links.filmes) {
+      void Promise.all([colecao('animes'), colecao('doramas')]).then(([animes, doramas]) => setColecoes({ animes, doramas }));
+    }
+  }, [temVod, links.filmes, assinaturaVod]);
 
   // O índice de nomes é pequeno; espera-se um instante entre as teclas.
   useEffect(() => {
@@ -62,7 +69,7 @@ export function Busca() {
     let vivo = true;
     const espera = window.setTimeout(() => {
       void (async () => {
-        const baseProm = links.filmes
+        const baseProm = temVod
           ? buscar(t).then((achados) =>
               achados.map((a) => ({ tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: '' } as ItemDestaque)),
             ).catch(() => [] as ItemDestaque[])
@@ -98,7 +105,7 @@ export function Busca() {
       })();
     }, 220);
     return () => { vivo = false; window.clearTimeout(espera); };
-  }, [t, podeVod, links.filmes, temAddons, addons]);
+  }, [t, podeVod, temVod, assinaturaVod, temAddons, addons]);
 
   useEffect(() => {
     if (t.length < 3) return;
@@ -218,9 +225,9 @@ export function Busca() {
             {trabalhos?.length === 0 && <p className="ajustes-dica">Nada de {pessoa.nome} no acervo agora.</p>}
           </>
         )}
-        {!links.canais && !temAddons && <SemLista tipo="canais" />}
-        {!links.filmes && !temAddons && <SemLista tipo="filmes" />}
-        {nada && (links.canais || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
+        {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
+        {!temVod && !temAddons && <SemLista tipo="filmes" />}
+        {nada && (links.canais || temMinhas || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
       </div>
 
       {pessoa && trabalhos && trabalhos.length > 0 && (

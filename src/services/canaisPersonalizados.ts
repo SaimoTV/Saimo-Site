@@ -5,6 +5,7 @@
  * Permite também exportar a lista ou os favoritos em formato .m3u padrão.
  */
 import type { Channel, ChannelSource } from '../types/channel';
+import { classificarItem, resolverCategoriaDoCanal } from '../utils/classificarM3u';
 import { parseCatalog } from './catalogService';
 
 const CHAVE = 'saimo-canais-personalizados';
@@ -20,7 +21,7 @@ function ler(): Channel[] {
 }
 
 export function locais(): Channel[] {
-  return ler();
+  return ler().filter((c) => classificarItem(c.url || c.sources?.[0]?.url || '', c.name, c.category || '').tipo === 'canal');
 }
 
 export function salvar(canais: Channel[]): void {
@@ -42,25 +43,27 @@ export function importar(texto: string): number {
   const parsed = parseCatalog(texto);
   if (!parsed.length) return 0;
 
-  const novos: Channel[] = parsed.map((c, i) => {
-    const sources: ChannelSource[] = c.sources.map((s) => ({
-      url: s.url,
-      name: s.name,
-      quality: s.quality,
-      referer: s.referer,
-      userAgent: s.userAgent,
-      keyId: s.keyId,
-      key: s.key,
-    }));
-    return {
-      id: `custom-${Date.now()}-${i}-${c.name.replace(/\s+/g, '-').toLowerCase()}`,
-      name: c.name,
-      url: sources[0]?.url || '',
-      logo: c.logo || '',
-      category: c.group || 'Personalizados',
-      sources,
-    };
-  });
+  const novos: Channel[] = parsed
+    .filter((c) => classificarItem(c.sources[0]?.url || '', c.name, c.group || '').tipo === 'canal')
+    .map((c, i) => {
+      const sources: ChannelSource[] = c.sources.map((s) => ({
+        url: s.url,
+        name: s.name,
+        quality: s.quality,
+        referer: s.referer,
+        userAgent: s.userAgent,
+        keyId: s.keyId,
+        key: s.key,
+      }));
+      return {
+        id: `custom-${Date.now()}-${i}-${c.name.replace(/\s+/g, '-').toLowerCase()}`,
+        name: c.name,
+        url: sources[0]?.url || '',
+        logo: c.logo || '',
+        category: resolverCategoriaDoCanal({ nome: c.name, grupo: c.group ?? null }),
+        sources,
+      };
+    });
 
   const existentes = ler();
   const combinados = [...existentes, ...novos];

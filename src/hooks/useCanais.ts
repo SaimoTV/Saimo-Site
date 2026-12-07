@@ -8,7 +8,7 @@ import {
 import { fetchRealEPG, registerChannels } from '../services/epgService';
 import { aoMudar, locais } from '../services/canaisPersonalizados';
 import { useListas } from '../services/listas';
-import { aoMudar as aoMudarMinhasListas, atualizarVencidas, canaisDasListas } from '../services/minhasListas';
+import { aoMudar as aoMudarMinhasListas, atualizarVencidas, canaisDasListas, chaveDoNome } from '../services/minhasListas';
 import { useAdultMode } from '../contexts/adultoContexto';
 import type { Channel } from '../types/channel';
 
@@ -83,14 +83,28 @@ export function useCanais(): Channel[] {
 
   useEffect(() => aoMudar(() => setPersonalizados(locais())), []);
 
+  const categoriasSaimo = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const c of doLink ?? VAZIO) {
+      if (c.category && c.category !== 'Outros') {
+        mapa.set(chaveDoNome(c.name), c.category);
+      }
+    }
+    return mapa;
+  }, [doLink]);
+
   useEffect(() => {
     let vivo = true;
-    const ler = () => { void canaisDasListas(isAdultUnlocked).then((l) => { if (vivo) setMinhas(l.length ? l : VAZIO); }); };
+    const ler = () => {
+      void canaisDasListas(isAdultUnlocked, categoriasSaimo).then((l) => {
+        if (vivo) setMinhas(l.length ? l : VAZIO);
+      });
+    };
     ler();
     const sair = aoMudarMinhasListas(ler);
     void atualizarVencidas();
     return () => { vivo = false; sair(); };
-  }, [isAdultUnlocked]);
+  }, [isAdultUnlocked, categoriasSaimo]);
 
   const canais = useMemo(() => {
     const base = doLink ?? VAZIO;

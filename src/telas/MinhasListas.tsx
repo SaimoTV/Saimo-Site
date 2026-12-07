@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  adicionarLista, aoMudar, atualizarLista, baixarLista, definirAtiva, ErroDeLista, linkDoFormulario,
-  lerListaBaixada, listas, MAXIMO_LISTAS, removerLista, type MinhaLista,
+  adicionarLista, aoMudar, atualizarLista, baixarLista, definirAtiva, editarLista, ErroDeLista,
+  garantirListasMigradas, linkDoFormulario, lerListaBaixada, listas, MAXIMO_LISTAS,
+  removerLista, resumoContagemLista, type MinhaLista,
 } from '../services/minhasListas';
 import '../components/Listas.css';
 import './MinhasListas.css';
@@ -25,9 +26,14 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
   const [ocupado, setOcupado] = useState<string | null>(null); // 'novo' ou o id da lista
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState<string | null>(null);
+  /** Lista sendo editada: o formulário mostra o nome e o link dela para trocar. */
+  const [editando, setEditando] = useState<MinhaLista | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
 
-  useEffect(() => aoMudar(() => setItens(listas())), []);
+  useEffect(() => {
+    void garantirListasMigradas().then(() => setItens(listas()));
+    return aoMudar(() => setItens(listas()));
+  }, []);
   // Veio da tela vazia ("Adicionar lista"): rola até aqui e põe o cursor no link.
   useEffect(() => {
     if (window.location.hash !== '#minhas-listas') return;
@@ -46,18 +52,59 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
 
   const mensagem = (e: unknown) => (e instanceof ErroDeLista ? e.message : 'Não consegui baixar essa lista');
 
+  const limparFormulario = () => { setLink(''); setNome(''); setUsuario(''); setSenha(''); };
+
+  const editar = (l: MinhaLista) => {
+    setErro('');
+    setEditando(l);
+    setLink(l.link ?? '');
+    setNome(l.nome);
+    setUsuario('');
+    setSenha('');
+    window.setTimeout(() => {
+      const campo = document.getElementById(l.link ? 'minha-lista-link' : 'minha-lista-nome') as HTMLInputElement | null;
+      campo?.scrollIntoView({ block: 'center' });
+      campo?.focus();
+    }, 50);
+  };
+
+  const cancelarEdicao = () => { setEditando(null); setErro(''); limparFormulario(); };
+
+  const salvarEdicao = async (l: MinhaLista) => {
+    setErro('');
+    let novoLink: string | null = null;
+    if (l.link) {
+      if (!link.trim()) { setErro('Cole o link da lista'); return; }
+      const f = linkDoFormulario(link, usuario, senha);
+      if ('erro' in f) { setErro(f.erro); return; }
+      novoLink = f.link;
+    }
+    setOcupado(l.id);
+    try {
+      await editarLista(l.id, nome, novoLink);
+      setEditando(null);
+      limparFormulario();
+      aviso('Lista salva');
+    } catch (e) {
+      setErro(mensagem(e));
+    } finally {
+      setOcupado(null);
+    }
+  };
+
   const adicionar = async () => {
     setErro('');
+    if (editando) { await salvarEdicao(editando); return; }
     if (!link.trim()) { setErro('Cole o link da lista'); return; }
     // Com usuário e senha, o campo de cima é o servidor; sem eles, é o link da lista.
     const f = linkDoFormulario(link, usuario, senha);
     if ('erro' in f) { setErro(f.erro); return; }
     setOcupado('novo');
     try {
-      const canais = await baixarLista(f.link);
-      await adicionarLista(nome, f.link, canais);
+      const conteudo = await baixarLista(f.link);
+      const criada = await adicionarLista(nome, f.link, conteudo);
       setLink(''); setNome(''); setUsuario(''); setSenha('');
-      aviso(`${canais.length} canais adicionados`);
+      aviso(`Adicionado: ${resumoContagemLista(criada)}`);
     } catch (e) {
       setErro(mensagem(e));
     } finally {
@@ -74,10 +121,10 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
     const leitor = new FileReader();
     leitor.onload = async () => {
       try {
-        const canais = lerListaBaixada(String(leitor.result ?? ''));
-        await adicionarLista(nome || f.name.replace(/\.[^.]+$/, ''), null, canais);
+        const conteudo = lerListaBaixada(String(leitor.result ?? ''));
+        const criada = await adicionarLista(nome || f.name.replace(/\.[^.]+$/, ''), null, conteudo);
         setNome('');
-        aviso(`${canais.length} canais adicionados`);
+        aviso(`Adicionado: ${resumoContagemLista(criada)}`);
       } catch (x) {
         setErro(mensagem(x));
       } finally {
@@ -104,7 +151,7 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
   return (
     <section className="ajustes-bloco" id="minhas-listas">
       <h2>Minhas listas</h2>
-      <p>Cole o link de uma lista .m3u. Ela fica só neste navegador.</p>
+      <p>Cole o link de uma lista .m3u ou escolha um arquivo. Os canais entram nas categorias certas e os filmes e séries vão para Filmes e Séries.</p>
 
       {itens.length > 0 && (
         <ul className="minhas-listas-itens">
@@ -112,9 +159,13 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
             <li key={l.id} className={l.ativa ? undefined : 'desativada'}>
               <div className="minhas-listas-nome">
                 <strong>{l.nome}</strong>
-                <small>{l.total} canais · {haQuanto(l.atualizadaEm)}{l.ativa ? '' : ' · desativada'}</small>
+                <small>{resumoContagemLista(l)} · {haQuanto(l.atualizadaEm)}{l.ativa ? '' : ' · desativada'}</small>
+                <small className="minhas-listas-link" title={l.link ?? ''}>{l.link ?? 'Veio de um arquivo'}</small>
               </div>
               <div className="minhas-listas-acoes">
+                <button type="button" className="listas-botao" disabled={ocupado !== null} onClick={() => editar(l)}>
+                  Editar
+                </button>
                 {l.link && (
                   <button type="button" className="listas-botao" disabled={ocupado !== null} onClick={() => void atualizar(l)}>
                     {ocupado === l.id ? 'Atualizando…' : 'Atualizar'}
@@ -132,15 +183,19 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
         </ul>
       )}
 
-      {itens.length < MAXIMO_LISTAS ? (
+      {itens.length < MAXIMO_LISTAS || editando ? (
         <form className="listas-form" onSubmit={(e) => { e.preventDefault(); void adicionar(); }} noValidate>
           <div className="listas-campo">
-            <p className="listas-ajuda">Cole o link da sua lista M3U: só isso já basta. Usuário e senha são opcionais, para listas que pedem login.</p>
+            <p className="listas-ajuda">
+              {editando
+                ? `Editando ${editando.nome}: troque o nome ou o link e salve. Link novo é baixado antes; se não abrir, fica a lista de agora.`
+                : 'Cole o link da sua lista M3U: só isso já basta. Usuário e senha são opcionais, para listas que pedem login.'}
+            </p>
             <label htmlFor="minha-lista-link">Link da lista (M3U) ou servidor</label>
             <input
               id="minha-lista-link" type="text" inputMode="url" autoComplete="off" spellCheck={false}
               placeholder="https://…/lista.m3u" value={link} onChange={(e) => setLink(e.target.value)}
-              disabled={ocupado !== null} className={erro ? 'invalido' : ''}
+              disabled={ocupado !== null || (!!editando && !editando.link)} className={erro ? 'invalido' : ''}
             />
           </div>
           <div className="listas-campo">
@@ -167,11 +222,19 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
           {erro && <div className="listas-erro" role="alert">{erro}</div>}
           <div className="listas-botoes">
             <button type="submit" className="listas-botao principal" disabled={ocupado !== null}>
-              {ocupado === 'novo' ? 'Baixando…' : 'Adicionar lista'}
+              {editando
+                ? (ocupado === editando.id ? 'Baixando…' : 'Salvar alterações')
+                : (ocupado === 'novo' ? 'Baixando…' : 'Adicionar lista')}
             </button>
-            <button type="button" className="listas-botao" disabled={ocupado !== null} onClick={() => arquivo.current?.click()}>
-              Escolher arquivo
-            </button>
+            {editando ? (
+              <button type="button" className="listas-botao" disabled={ocupado !== null} onClick={cancelarEdicao}>
+                Cancelar
+              </button>
+            ) : (
+              <button type="button" className="listas-botao" disabled={ocupado !== null} onClick={() => arquivo.current?.click()}>
+                Escolher arquivo
+              </button>
+            )}
             <input ref={arquivo} type="file" accept=".m3u,.m3u8,.txt" style={{ display: 'none' }} onChange={doArquivo} />
           </div>
         </form>

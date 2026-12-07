@@ -16,6 +16,7 @@
 
 import { filtrarKids, ehKids } from '../perfis/kids';
 import { linkFilmes } from './listas';
+import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasListas';
 import { melhorMatch, posterUrl, type TmdbTipo } from './tmdbService';
 import { peneirar as semDesligados } from './fontesDesativadas';
 
@@ -93,9 +94,10 @@ let memoriaLidaEm = 0;
  */
 function sincronizar(): string {
   const base = linkFilmes();
+  const assinatura = `${base}|${assinaturaVodListas()}`;
   const agora = Date.now();
-  if (base !== baseDaMemoria || (memoriaLidaEm > 0 && agora - memoriaLidaEm > 5 * 60 * 1000)) {
-    baseDaMemoria = base;
+  if (assinatura !== baseDaMemoria || (memoriaLidaEm > 0 && agora - memoriaLidaEm > 5 * 60 * 1000)) {
+    baseDaMemoria = assinatura;
     memoriaLidaEm = agora;
     bases = [];
     arquivos.clear();
@@ -158,28 +160,43 @@ function montar(valor: string): string {
 /** Letra -> quantos filmes, séries e reservados começam com ela. */
 export async function indice(): Promise<Gaveta[]> {
   const texto = await arquivo('indice.txt');
-  if (!texto) return [];
-  const out: Gaveta[] = [];
+  const mapa = new Map<string, Gaveta>();
   const encontradas: string[] = [];
 
-  for (const linha of texto.split('\n')) {
-    if (linha.startsWith('base:')) {
-      const partes = linha.slice('base:'.length).trim().split(/\s+/);
-      if (partes.length >= 2) encontradas[Number(partes[0])] = partes.slice(1).join(' ');
-    } else if (linha.trim()) {
-      const campos = linha.split('\t');
-      if (campos.length >= 3) {
-        out.push({
-          letra: campos[0],
-          filmes: Number(campos[1]) || 0,
-          series: Number(campos[2]) || 0,
-          reservados: Number(campos[3]) || 0,
-        });
+  if (texto) {
+    for (const linha of texto.split('\n')) {
+      if (linha.startsWith('base:')) {
+        const partes = linha.slice('base:'.length).trim().split(/\s+/);
+        if (partes.length >= 2) encontradas[Number(partes[0])] = partes.slice(1).join(' ');
+      } else if (linha.trim()) {
+        const campos = linha.split('\t');
+        if (campos.length >= 3) {
+          mapa.set(campos[0], {
+            letra: campos[0],
+            filmes: Number(campos[1]) || 0,
+            series: Number(campos[2]) || 0,
+            reservados: Number(campos[3]) || 0,
+          });
+        }
       }
     }
+    if (encontradas.length) bases = encontradas;
   }
-  if (encontradas.length) bases = encontradas;
-  return out;
+
+  for (const { acervo } of await acervosDasListas()) {
+    for (const f of acervo.filmes) {
+      const g = mapa.get(f.letra) ?? { letra: f.letra, filmes: 0, series: 0, reservados: 0 };
+      g.filmes += 1;
+      mapa.set(f.letra, g);
+    }
+    for (const s of acervo.series) {
+      const g = mapa.get(s.letra) ?? { letra: s.letra, filmes: 0, series: 0, reservados: 0 };
+      g.series += 1;
+      mapa.set(s.letra, g);
+    }
+  }
+
+  return [...mapa.values()].sort((a, b) => (a.letra === '#' ? '' : a.letra).localeCompare(b.letra === '#' ? '' : b.letra));
 }
 
 /** Garante que as bases de endereço já foram lidas antes de montar uma URL. */
@@ -192,78 +209,182 @@ async function filmesBruto(letra: string, reservados = false): Promise<Filme[]> 
   return comBases(async () => {
     const prefixo = reservados ? 'reservado' : 'filmes';
     const texto = await arquivo(`${prefixo}-${gaveta(letra)}.txt`);
-    if (!texto) return [];
-
     const out: Filme[] = [];
-    for (const linha of texto.split('\n')) {
-      const campos = linha.split('\t');
-      if (campos.length < 2 || !campos[0].trim()) continue;
-      const fontes: Record<string, string[]> = {};
-      for (const parte of campos.slice(1)) {
-        const marca = parte.indexOf('=');
-        if (marca <= 0) continue;
-        const urls = semDesligados(parte
-          .slice(marca + 1)
-          .split(',')
-          .filter(Boolean)
-          .map(montar)
-          .filter(Boolean));
-        if (urls.length) fontes[parte.slice(0, marca)] = urls;
+    const porChave = new Map<string, Filme>();
+
+    if (texto) {
+      for (const linha of texto.split('\n')) {
+        const campos = linha.split('\t');
+        if (campos.length < 2 || !campos[0].trim()) continue;
+        const fontes: Record<string, string[]> = {};
+        for (const parte of campos.slice(1)) {
+          const marca = parte.indexOf('=');
+          if (marca <= 0) continue;
+          const urls = semDesligados(parte
+            .slice(marca + 1)
+            .split(',')
+            .filter(Boolean)
+            .map(montar)
+            .filter(Boolean));
+          if (urls.length) fontes[parte.slice(0, marca)] = urls;
+        }
+        if (Object.keys(fontes).length) {
+          const f: Filme = { titulo: campos[0], fontes };
+          out.push(f);
+          porChave.set(chaveDoNome(f.titulo), f);
+        }
       }
-      if (Object.keys(fontes).length) out.push({ titulo: campos[0], fontes });
     }
+
+    if (!reservados) {
+      let adicionou = false;
+      for (const { acervo } of await acervosDasListas()) {
+        for (const fl of acervo.filmes) {
+          if (fl.letra !== letra) continue;
+          const k = chaveDoNome(fl.titulo);
+          const existente = porChave.get(k);
+          if (existente) {
+            for (const [versao, urls] of Object.entries(fl.fontes)) {
+              const limpas = semDesligados(urls);
+              if (!limpas.length) continue;
+              const atuais = (existente.fontes[versao] ??= []);
+              for (const u of limpas) if (!atuais.includes(u)) atuais.push(u);
+            }
+          } else {
+            const fontes: Record<string, string[]> = {};
+            for (const [versao, urls] of Object.entries(fl.fontes)) {
+              const limpas = semDesligados(urls);
+              if (limpas.length) fontes[versao] = [...limpas];
+            }
+            if (Object.keys(fontes).length) {
+              const novo: Filme = { titulo: fl.titulo, fontes };
+              out.push(novo);
+              porChave.set(k, novo);
+              adicionou = true;
+            }
+          }
+        }
+      }
+      if (adicionou) out.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+    }
+
     return out;
   });
 }
 
 async function seriesBruto(letra: string): Promise<Serie[]> {
   const texto = await arquivo(`series-${gaveta(letra)}.txt`);
-  if (!texto) return [];
   const out: Serie[] = [];
-  for (const linha of texto.split('\n')) {
-    const campos = linha.split('\t');
-    if (campos.length < 4 || !campos[0].trim()) continue;
-    const titulo = campos[0];
-    const ano = campos[1];
-    out.push({
-      titulo,
-      ano,
-      pedaco: Number(campos[2]) || 0,
-      episodios: Number(campos[3]) || 0,
-      nomeCompleto: ano.trim() ? `${titulo} (${ano})` : titulo,
-    });
+  const porChave = new Map<string, Serie>();
+
+  if (texto) {
+    for (const linha of texto.split('\n')) {
+      const campos = linha.split('\t');
+      if (campos.length < 4 || !campos[0].trim()) continue;
+      const titulo = campos[0];
+      const ano = campos[1];
+      const s: Serie = {
+        titulo,
+        ano,
+        pedaco: Number(campos[2]) || 0,
+        episodios: Number(campos[3]) || 0,
+        nomeCompleto: ano.trim() ? `${titulo} (${ano})` : titulo,
+      };
+      out.push(s);
+      porChave.set(`${chaveDoNome(titulo)}|${ano}`, s);
+    }
   }
+
+  let adicionou = false;
+  for (const { acervo } of await acervosDasListas()) {
+    for (const sl of acervo.series) {
+      if (sl.letra !== letra) continue;
+      const k = `${chaveDoNome(sl.titulo)}|${sl.ano}`;
+      const existente = porChave.get(k) ?? [...porChave.values()].find((x) => chaveDoNome(x.titulo) === chaveDoNome(sl.titulo) && (!x.ano || !sl.ano));
+      if (existente) {
+        existente.episodios = Math.max(existente.episodios, sl.episodios.length);
+      } else {
+        const s: Serie = {
+          titulo: sl.titulo,
+          ano: sl.ano,
+          pedaco: -1,
+          episodios: sl.episodios.length,
+          nomeCompleto: sl.ano.trim() ? `${sl.titulo} (${sl.ano})` : sl.titulo,
+        };
+        out.push(s);
+        porChave.set(k, s);
+        adicionou = true;
+      }
+    }
+  }
+  if (adicionou) out.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
   return out;
 }
 
-/** Episódios de uma série. Baixa só o pedaço em que ela está. */
+/** Episódios de uma série. Baixa o pedaço publicado (se houver) e mescla os das listas M3U. */
 export async function episodios(letra: string, serie: Serie): Promise<Episodio[]> {
   return comBases(async () => {
-    const texto = await arquivo(`series-${gaveta(letra)}-${serie.pedaco}.txt`);
-    if (!texto) return [];
-
     const out: Episodio[] = [];
-    let dentro = false;
-    for (const linha of texto.split('\n')) {
-      if (linha.startsWith('@')) {
-        // O arquivo é ordenado: passar do bloco procurado quer dizer que acabou.
-        if (dentro) break;
-        const identidade = linha.slice(1).split('\t');
-        const chunkAno = identidade[1] ?? '';
-        dentro = identidade[0] === serie.titulo && (chunkAno === serie.ano || !chunkAno || !serie.ano);
-        continue;
+    const indiceEp = new Map<string, Episodio>();
+
+    if (serie.pedaco >= 0) {
+      const texto = await arquivo(`series-${gaveta(letra)}-${serie.pedaco}.txt`);
+      if (texto) {
+        let dentro = false;
+        for (const linha of texto.split('\n')) {
+          if (linha.startsWith('@')) {
+            if (dentro) break;
+            const identidade = linha.slice(1).split('\t');
+            const chunkAno = identidade[1] ?? '';
+            dentro = identidade[0] === serie.titulo && (chunkAno === serie.ano || !chunkAno || !serie.ano);
+            continue;
+          }
+          if (!dentro) continue;
+          const campos = linha.split('\t');
+          if (campos.length < 4) continue;
+          const urls = semDesligados(campos[3].split(',').filter(Boolean).map(montar).filter(Boolean));
+          if (!urls.length) continue;
+          const ep: Episodio = {
+            temporada: Number(campos[0]) || 0,
+            numero: Number(campos[1]) || 0,
+            versao: campos[2],
+            urls,
+          };
+          out.push(ep);
+          indiceEp.set(`${ep.temporada}|${ep.numero}|${ep.versao}`, ep);
+        }
       }
-      if (!dentro) continue;
-      const campos = linha.split('\t');
-      if (campos.length < 4) continue;
-      const urls = semDesligados(campos[3].split(',').filter(Boolean).map(montar).filter(Boolean));
-      if (!urls.length) continue;
-      out.push({
-        temporada: Number(campos[0]) || 0,
-        numero: Number(campos[1]) || 0,
-        versao: campos[2],
-        urls,
-      });
+    }
+
+    const alvoChave = chaveDoNome(serie.titulo);
+    let mesclou = false;
+    for (const { acervo } of await acervosDasListas()) {
+      for (const sl of acervo.series) {
+        if (chaveDoNome(sl.titulo) !== alvoChave) continue;
+        if (serie.ano && sl.ano && serie.ano !== sl.ano) continue;
+        for (const epL of sl.episodios) {
+          const urls = semDesligados(epL.urls);
+          if (!urls.length) continue;
+          const ek = `${epL.temporada}|${epL.numero}|${epL.versao}`;
+          const existente = indiceEp.get(ek);
+          if (existente) {
+            for (const u of urls) if (!existente.urls.includes(u)) existente.urls.push(u);
+          } else {
+            const novo: Episodio = {
+              temporada: epL.temporada,
+              numero: epL.numero,
+              versao: epL.versao,
+              urls: [...urls],
+            };
+            out.push(novo);
+            indiceEp.set(ek, novo);
+            mesclou = true;
+          }
+        }
+      }
+    }
+    if (mesclou) {
+      out.sort((a, b) => a.temporada - b.temporada || a.numero - b.numero || (a.versao === 'dub' ? -1 : 1));
     }
     return out;
   });
@@ -309,30 +430,58 @@ async function buscarBruto(termo: string): Promise<Achado[]> {
   if (alvo.length < 2) return [];
   sincronizar();
   const texto = indiceBusca ?? (await arquivo('busca.txt'));
-  if (!texto) return [];
-  indiceBusca = texto;
+  if (texto) indiceBusca = texto;
 
   const out: Achado[] = [];
   const aproximados: Achado[] = [];
-  for (const linha of texto.split('\n')) {
-    const campos = linha.split('\t');
-    if (campos.length < 3) continue;
-    const ano = campos[3] ?? '';
-    const normLinha = normalizar(`${campos[0]} ${ano}`);
-    const item: Achado = {
-      titulo: campos[0],
-      serie: campos[1] === 's',
-      letra: campos[2],
-      ano,
-      nomeCompleto: ano.trim() ? `${campos[0]} (${ano})` : campos[0],
-    };
+  const vistos = new Set<string>();
+
+  const testarItem = (item: Achado) => {
+    const k = `${item.serie ? 's' : 'f'}|${chaveDoNome(item.titulo)}|${item.ano}`;
+    if (vistos.has(k)) return;
+    const normLinha = normalizar(`${item.titulo} ${item.ano}`);
     if (normLinha.includes(alvo)) {
+      vistos.add(k);
       out.push(item);
-      if (out.length >= 200) break;
     } else if (aproximados.length < 50 && casarComTolerancia(normLinha, alvo)) {
+      vistos.add(k);
       aproximados.push(item);
     }
+  };
+
+  if (texto) {
+    for (const linha of texto.split('\n')) {
+      if (out.length >= 200) break;
+      const campos = linha.split('\t');
+      if (campos.length < 3) continue;
+      const ano = campos[3] ?? '';
+      testarItem({
+        titulo: campos[0],
+        serie: campos[1] === 's',
+        letra: campos[2],
+        ano,
+        nomeCompleto: ano.trim() ? `${campos[0]} (${ano})` : campos[0],
+      });
+    }
   }
+
+  for (const { acervo } of await acervosDasListas()) {
+    for (const f of acervo.filmes) {
+      if (out.length >= 200) break;
+      testarItem({ titulo: f.titulo, serie: false, letra: f.letra, ano: f.ano, nomeCompleto: f.titulo });
+    }
+    for (const s of acervo.series) {
+      if (out.length >= 200) break;
+      testarItem({
+        titulo: s.titulo,
+        serie: true,
+        letra: s.letra,
+        ano: s.ano,
+        nomeCompleto: s.ano.trim() ? `${s.titulo} (${s.ano})` : s.titulo,
+      });
+    }
+  }
+
   for (const item of aproximados) {
     if (out.length >= 200) break;
     out.push(item);
@@ -353,22 +502,50 @@ async function buscarBruto(termo: string): Promise<Achado[]> {
 async function todosBruto(serie: boolean): Promise<Achado[]> {
   sincronizar();
   const texto = indiceBusca ?? (await arquivo('busca.txt'));
-  if (!texto) return [];
-  indiceBusca = texto;
+  if (texto) indiceBusca = texto;
 
   const out: Achado[] = [];
-  for (const linha of texto.split('\n')) {
-    const campos = linha.split('\t');
-    if (campos.length < 3) continue;
-    if ((campos[1] === 's') !== serie) continue;
-    const ano = campos[3] ?? '';
-    out.push({
-      titulo: campos[0],
-      serie,
-      letra: campos[2],
-      ano,
-      nomeCompleto: ano.trim() ? `${campos[0]} (${ano})` : campos[0],
-    });
+  const vistos = new Set<string>();
+
+  if (texto) {
+    for (const linha of texto.split('\n')) {
+      const campos = linha.split('\t');
+      if (campos.length < 3) continue;
+      if ((campos[1] === 's') !== serie) continue;
+      const ano = campos[3] ?? '';
+      vistos.add(`${chaveDoNome(campos[0])}|${ano}`);
+      out.push({
+        titulo: campos[0],
+        serie,
+        letra: campos[2],
+        ano,
+        nomeCompleto: ano.trim() ? `${campos[0]} (${ano})` : campos[0],
+      });
+    }
+  }
+
+  for (const { acervo } of await acervosDasListas()) {
+    if (!serie) {
+      for (const f of acervo.filmes) {
+        const k = `${chaveDoNome(f.titulo)}|${f.ano}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        out.push({ titulo: f.titulo, serie: false, letra: f.letra, ano: f.ano, nomeCompleto: f.titulo });
+      }
+    } else {
+      for (const s of acervo.series) {
+        const k = `${chaveDoNome(s.titulo)}|${s.ano}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        out.push({
+          titulo: s.titulo,
+          serie: true,
+          letra: s.letra,
+          ano: s.ano,
+          nomeCompleto: s.ano.trim() ? `${s.titulo} (${s.ano})` : s.titulo,
+        });
+      }
+    }
   }
   return out;
 }
@@ -524,34 +701,93 @@ async function destaquesBruto(): Promise<FilaDestaque[]> {
   sincronizar();
   if (filasEmMemoria) return filasEmMemoria;
   const texto = await arquivo('destaques.txt');
-  if (!texto) return [];
-
   const filas: FilaDestaque[] = [];
-  let titulo: string | null = null;
-  let itens: ItemDestaque[] = [];
-  let base = '';
 
-  const fechar = () => {
-    if (titulo && itens.length) filas.push({ titulo, itens });
-    itens = [];
-  };
+  if (texto) {
+    let titulo: string | null = null;
+    let itens: ItemDestaque[] = [];
+    let base = '';
 
-  for (const linha of texto.split('\n')) {
-    if (!linha.trim() || linha.startsWith('#')) continue;
-    if (linha.startsWith('capa:')) { base = linha.slice('capa:'.length).trim(); continue; }
-    if (linha.startsWith('fila\t')) { fechar(); titulo = linha.slice('fila\t'.length).trim(); continue; }
-    const campos = linha.split('\t');
-    if (campos.length < 3) continue;
-    const poster = campos[4] ?? '';
-    itens.push({
-      tipo: campos[0]?.charAt(0) || 'f',
-      titulo: campos[1],
-      letra: campos[2],
-      ano: campos[3] ?? '',
-      capa: poster ? comBase(base, poster) : '',
-    });
+    const fechar = () => {
+      if (titulo && itens.length) filas.push({ titulo, itens });
+      itens = [];
+    };
+
+    for (const linha of texto.split('\n')) {
+      if (!linha.trim() || linha.startsWith('#')) continue;
+      if (linha.startsWith('capa:')) { base = linha.slice('capa:'.length).trim(); continue; }
+      if (linha.startsWith('fila\t')) { fechar(); titulo = linha.slice('fila\t'.length).trim(); continue; }
+      const campos = linha.split('\t');
+      if (campos.length < 3) continue;
+      const poster = campos[4] ?? '';
+      itens.push({
+        tipo: campos[0]?.charAt(0) || 'f',
+        titulo: campos[1],
+        letra: campos[2],
+        ano: campos[3] ?? '',
+        capa: poster ? comBase(base, poster) : '',
+      });
+    }
+    fechar();
   }
-  fechar();
+
+  // Fileiras de destaque geradas a partir dos acervos de Minhas listas
+  for (const { lista, acervo } of await acervosDasListas()) {
+    const ordenarComCapa = <T extends { capa: string }>(arr: T[]) =>
+      [...arr].sort((a, b) => (b.capa ? 1 : 0) - (a.capa ? 1 : 0));
+
+    if (acervo.filmes.length) {
+      filas.push({
+        titulo: `${lista.nome} · Filmes`,
+        itens: ordenarComCapa(acervo.filmes).slice(0, 28).map((f) => ({
+          tipo: 'f',
+          titulo: f.titulo,
+          letra: f.letra,
+          ano: f.ano,
+          capa: f.capa,
+        })),
+      });
+    }
+    if (acervo.series.length) {
+      filas.push({
+        titulo: `${lista.nome} · Séries`,
+        itens: ordenarComCapa(acervo.series).slice(0, 28).map((s) => ({
+          tipo: 's',
+          titulo: s.titulo,
+          letra: s.letra,
+          ano: s.ano,
+          capa: s.capa,
+        })),
+      });
+    }
+
+    // Até 4 fileiras extras pelos grupos mais ricos da lista (quando não há catálogo publicado)
+    if (!texto) {
+      const porGrupo = new Map<string, ItemDestaque[]>();
+      for (const f of ordenarComCapa(acervo.filmes)) {
+        const g = f.generos[0];
+        if (!g) continue;
+        let arr = porGrupo.get(g);
+        if (!arr) { arr = []; porGrupo.set(g, arr); }
+        if (arr.length < 24) arr.push({ tipo: 'f', titulo: f.titulo, letra: f.letra, ano: f.ano, capa: f.capa });
+      }
+      for (const s of ordenarComCapa(acervo.series)) {
+        const g = s.generos[0];
+        if (!g) continue;
+        let arr = porGrupo.get(g);
+        if (!arr) { arr = []; porGrupo.set(g, arr); }
+        if (arr.length < 24) arr.push({ tipo: 's', titulo: s.titulo, letra: s.letra, ano: s.ano, capa: s.capa });
+      }
+      const melhoresGrupos = [...porGrupo.entries()]
+        .filter(([, arr]) => arr.length >= 4)
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, 6);
+      for (const [rotuloGrupo, arr] of melhoresGrupos) {
+        filas.push({ titulo: rotuloGrupo, itens: arr });
+      }
+    }
+  }
+
   filasEmMemoria = filas;
   return filas;
 }
@@ -620,6 +856,28 @@ export async function generos(): Promise<Generos> {
     mapa.set(chave, lista);
     lista.forEach((g) => vistos.add(g));
   }
+  for (const { acervo } of await acervosDasListas()) {
+    for (const f of acervo.filmes) {
+      const chave = `f|${f.titulo}`;
+      if (f.capa && !capas.has(chave)) capas.set(chave, f.capa);
+      if (f.generos.length) {
+        const atuais = mapa.get(chave) ?? [];
+        const novos = [...new Set([...atuais, ...f.generos])];
+        mapa.set(chave, novos);
+        f.generos.forEach((g) => vistos.add(g));
+      }
+    }
+    for (const s of acervo.series) {
+      const chave = `s|${s.titulo}`;
+      if (s.capa && !capas.has(chave)) capas.set(chave, s.capa);
+      if (s.generos.length) {
+        const atuais = mapa.get(chave) ?? [];
+        const novos = [...new Set([...atuais, ...s.generos])];
+        mapa.set(chave, novos);
+        s.generos.forEach((g) => vistos.add(g));
+      }
+    }
+  }
   generosEmMemoria = {
     mapa, capas, ids, porId,
     todos: [...vistos].sort((a, b) => a.localeCompare(b, 'pt-BR')),
@@ -648,7 +906,8 @@ let categoriasEmMemoria: Promise<Categorias> | null = null;
 export function categorias(): Promise<Categorias> {
   sincronizar();
   if (categoriasEmMemoria) return categoriasEmMemoria;
-  categoriasEmMemoria = arquivo('categorias.txt').then((texto) => {
+  categoriasEmMemoria = (async () => {
+    const texto = await arquivo('categorias.txt');
     const mapa: Categorias = new Map();
     for (const linha of (texto ?? '').split('\n')) {
       if (!linha || linha[0] === '#') continue;
@@ -657,8 +916,20 @@ export function categorias(): Promise<Categorias> {
       const lista = c[2].split(',').map((x) => x.trim()).filter(Boolean) as Categoria[];
       if (lista.length) mapa.set(`${c[0]}|${c[1]}`, lista);
     }
+    for (const { acervo } of await acervosDasListas()) {
+      for (const f of acervo.filmes) {
+        if (!f.categorias.length) continue;
+        const chave = `f|${f.titulo}`;
+        mapa.set(chave, [...new Set([...(mapa.get(chave) ?? []), ...f.categorias])]);
+      }
+      for (const s of acervo.series) {
+        if (!s.categorias.length) continue;
+        const chave = `s|${s.titulo}`;
+        mapa.set(chave, [...new Set([...(mapa.get(chave) ?? []), ...s.categorias])]);
+      }
+    }
     return mapa;
-  }).catch(() => {
+  })().catch(() => {
     categoriasEmMemoria = null;
     return new Map();
   });

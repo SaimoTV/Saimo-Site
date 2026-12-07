@@ -21,6 +21,7 @@ import {
   limpar as limparPersonalizados,
   locais as canaisLocais,
 } from '../services/canaisPersonalizados';
+import { adicionarLista, lerListaBaixada, resumoContagemLista } from '../services/minhasListas';
 import type { Channel } from '../types/channel';
 import './Ajustes.css';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
@@ -173,9 +174,20 @@ function AjustesConteudo() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       const text = evt.target?.result;
       if (typeof text === 'string') {
+        if (/^\s*#EXTM3U/i.test(text) || /#EXTINF/i.test(text)) {
+          try {
+            const conteudo = lerListaBaixada(text);
+            const criada = await adicionarLista(file.name.replace(/\.[^.]+$/, ''), null, conteudo);
+            notificar(`Lista adicionada: ${resumoContagemLista(criada)}`);
+            return;
+          } catch (err) {
+            notificar(err instanceof Error ? err.message : 'Falha ao ler a lista .m3u.');
+            return;
+          }
+        }
         const qtd = importar(text);
         if (qtd > 0) {
           notificar(`${qtd} canal(is) importado(s) com sucesso!`);
