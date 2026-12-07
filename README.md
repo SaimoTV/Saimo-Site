@@ -136,8 +136,17 @@ O código da web é empacotado para Smart TVs através do script:
 ./scripts/montar_tv.sh
 ```
 
-Gera `build/tv/SaimoTV-Samsung.wgt` e `build/tv/SaimoTV-LG.ipk`.
-O pacote contém o carregador leve (`tv/comum/carregador.js`) que busca a versão atualizada do site ao abrir.
+Gera `build/tv/SaimoTV-Samsung.wgt`, `build/tv/SaimoTV-LG.ipk` e `build/tv/SaimoTV-LG-720.ipk`
+(LG 1280x720 com zoom pela largura; sem ele a loja da LG deixa as TVs Full HD de fora).
+`--loja` monta a versão das lojas em `build/tv-loja` — sempre num worktree limpo do último commit.
+
+Regras do QA da LG (reprovado em 07/12/2026 por "App icon background is not a solid color"):
+- `tv/webos/icon.png` (80x80) e `largeIcon.png` (130x130): só a marca sobre cor sólida `#e8eaef`,
+  sem degradê, brilho, moldura ou transparência, com folga nas bordas; `iconColor` igual no
+  `appinfo.json`; `splashBackground` 1920x1080 (1280x720 no pacote 720p). O ícone da loja
+  (Seller Lounge) é 400x400 no mesmo padrão: `build/loja-lg/icone-lg-400.png`.
+- VOLTAR na primeira tela (Início, boas-vindas, escolha de perfil ao abrir) leva à Home da TV num
+  toque só (`Platform.voltarParaInicioDaTv`, `PalmSystem.platformBack()`), exigido no webOS 23–25.
 
 ## Perfis, Kids e controle parental (3.2.0)
 
