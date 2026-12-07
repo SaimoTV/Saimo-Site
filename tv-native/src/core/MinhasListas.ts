@@ -7,6 +7,7 @@ import { chaveDoNome, ehRestrito, lerM3u } from '../../../src/utils/leitorM3u';
 import { canaisXtream, deLink, ErroXtream } from '../../../src/utils/xtream';
 import type { CanalLido } from '../../../src/utils/leitorM3u';
 import { State } from './State';
+import { anotarLista } from '../../../src/conta/remocoes';
 import { ehVod, ListaVod } from './ListaVod';
 import type { Channel } from './Api';
 
@@ -111,10 +112,12 @@ export class MinhasListas {
   static async adicionar(link: string, nome: string) {
     const atuais = this.listas();
     if (atuais.length >= 10) throw new Error('Já são 10 listas: remova uma antes');
+    if (atuais.some((x) => x.link === link.trim())) throw new Error('Essa lista já está adicionada');
     const id = Date.now().toString(36);
     const { canais, filmes, series } = await baixar(id, link.trim());
     await guardar(id, canais);
     this.salvar([...atuais, { id, nome: nome.trim() || `Lista ${atuais.length + 1}`, link: link.trim(), atualizadaEm: Date.now(), ativa: true, total: canais.length, filmes, series }]);
+    anotarLista(link.trim(), false);
   }
 
   static async atualizar(id: string) {
@@ -125,14 +128,38 @@ export class MinhasListas {
     this.salvar(this.listas().map((x) => (x.id === id ? { ...x, atualizadaEm: Date.now(), total: canais.length, filmes, series } : x)));
   }
 
+  /**
+   * Troca o nome e/ou o link. Link novo: baixa antes e só troca se a lista
+   * nova abriu (se não, fica a antiga, sem perder nada).
+   */
+  static async editar(id: string, nome: string, link: string) {
+    const l = this.listas().find((x) => x.id === id);
+    if (!l) return;
+    const novoNome = nome.trim() || l.nome;
+    const novoLink = link.trim();
+    if (!novoLink || novoLink === l.link) {
+      this.salvar(this.listas().map((x) => (x.id === id ? { ...x, nome: novoNome } : x)));
+      return;
+    }
+    if (this.listas().some((x) => x.id !== id && x.link === novoLink)) throw new Error('Essa lista já está adicionada');
+    const { canais, filmes, series } = await baixar(id, novoLink);
+    await guardar(id, canais);
+    this.salvar(this.listas().map((x) => (x.id === id ? { ...x, nome: novoNome, link: novoLink, atualizadaEm: Date.now(), total: canais.length, filmes, series } : x)));
+    // A conta guarda as listas pelo link: o antigo sai, para não voltar dos outros aparelhos.
+    anotarLista(l.link, true);
+    anotarLista(novoLink, false);
+  }
+
   static alternar(id: string) {
     this.salvar(this.listas().map((x) => (x.id === id ? { ...x, ativa: !x.ativa } : x)));
   }
 
   static async remover(id: string) {
+    const l = this.listas().find((x) => x.id === id);
     await guardar(id, null);
     await ListaVod.esquecer(id);
     this.salvar(this.listas().filter((x) => x.id !== id));
+    anotarLista(l?.link, true);
   }
 
   /** Atualiza em silêncio as listas com mais de 12 h e devolve os canais ativos. */

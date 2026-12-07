@@ -13,7 +13,8 @@ import { gravarNoPerfil, lerDoPerfil } from '../../../src/perfis/perfis';
 import type { InfoTitulo, VODProgress } from './Storage';
 import { Storage as TvStorage, letraDoTitulo } from './Storage';
 import {
-  camposDoPacote, canalRemovido, chaveTitulo, gravarRegistro, juntarRegistro, lerRegistro, tituloRemovido,
+  camposDoPacote, canalRemovido, chaveTitulo, gravarRegistro, gravarRegistroListas, juntarRegistro, juntarRegistroListas,
+  lerRegistro, lerRegistroListas, listaRemovida, tituloRemovido,
 } from '../../../src/conta/remocoes';
 import { Api } from './Api';
 import { MinhasListas } from './MinhasListas';
@@ -157,11 +158,16 @@ function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj): void 
 
 function listas(): Obj {
   const prefs = TvStorage.getPrefs();
+  const reg = lerRegistroListas();
   return {
     canais: (prefs.urlCanais || '').trim(),
     filmes: (prefs.urlFilmes || '').trim(),
     em: lerLinksEm(),
-    minhas: MinhasListas.listas().filter((l) => !!l.link).map((l) => ({ nome: l.nome, link: l.link })),
+    minhas: MinhasListas.listas().filter((l) => !!l.link).map((l) => {
+      const em = reg.em[l.link];
+      return { nome: l.nome, link: l.link, ...(em ? { em } : {}) };
+    }),
+    ...(reg.rem.length ? { minhasRemovidas: reg.rem } : {}),
   };
 }
 
@@ -192,11 +198,19 @@ async function aplicarListas(l: Obj): Promise<void> {
       localStorage.setItem(C_LINKS_EM, String(quando));
     }
   }
-  const minhas: Obj[] = Array.isArray(l.minhas) ? l.minhas : [];
+  // Lista removida (ou com o link trocado) em outro aparelho sai daqui também.
+  const reg = juntarRegistroListas(lerRegistroListas(), l.minhasRemovidas);
+  gravarRegistroListas(reg);
   let novas = 0;
+  for (const x of MinhasListas.listas()) {
+    // Lista daqui sem data anotada (de antes da 3.5.11): vale quando ela entrou (o id é a hora).
+    const entrou = reg.em[x.link] || parseInt(x.id, 36) || 0;
+    if (x.link && listaRemovida(reg, x.link, entrou)) { await MinhasListas.remover(x.id).catch(() => { /* segue */ }); novas++; }
+  }
+  const minhas: Obj[] = Array.isArray(l.minhas) ? l.minhas : [];
   for (const m of minhas) {
     const link = txt(m?.link).trim();
-    if (!/^https?:\/\//i.test(link) || MinhasListas.listas().some((x) => x.link === link)) continue;
+    if (!/^https?:\/\//i.test(link) || MinhasListas.listas().some((x) => x.link === link) || listaRemovida(reg, link, num(m.em))) continue;
     try { await MinhasListas.adicionar(link, txt(m.nome)); novas++; } catch { /* fora do ar ou no limite: segue */ }
   }
   if (linksMudaram || novas) {

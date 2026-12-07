@@ -13,6 +13,8 @@ export class MinhasListasScreen {
   private element: HTMLElement;
   private corpo: HTMLElement;
   private aviso: HTMLElement;
+  /** Lista sendo editada (o formulário de cima vira "Salvar alterações"). */
+  private editando: string | null = null;
 
   constructor() {
     this.element = document.createElement('div');
@@ -25,7 +27,10 @@ export class MinhasListasScreen {
       <input id="ml-usuario" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Usuário (opcional: deixe em branco se a lista é só um link)" />
       <input id="ml-senha" class="tv-campo nav-focusable" data-nav="true" type="password" placeholder="Senha (opcional)" />
       <input id="ml-nome" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Nome (opcional)" />
-      <div id="ml-add" class="tv-btn nav-focusable" data-nav="true">Adicionar lista</div>
+      <div class="tv-minhas-botoes">
+        <div id="ml-add" class="tv-btn nav-focusable" data-nav="true">Adicionar lista</div>
+        <div id="ml-cancelar" class="tv-btn nav-focusable" data-nav="true" style="display:none">Cancelar</div>
+      </div>
       <div id="ml-aviso" class="tv-minhas-aviso"></div>
       <div id="ml-corpo"></div>
 ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do Saimo (opcional)</div>
@@ -38,6 +43,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
     this.corpo = this.element.querySelector('#ml-corpo')!;
     this.aviso = this.element.querySelector('#ml-aviso')!;
     this.element.querySelector('#ml-add')!.addEventListener('click', () => this.adicionar());
+    this.element.querySelector('#ml-cancelar')!.addEventListener('click', () => this.sairDaEdicao(true));
     // OK num campo: solta o campo que estava com o teclado, e só então abre o deste (o teclado
     // da TV não troca de campo sozinho), com o cursor no fim do que já está escrito.
     this.element.querySelectorAll<HTMLInputElement>('input').forEach((c) => {
@@ -59,6 +65,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
   enter() {
     this.element.classList.remove('hidden');
     this.aviso.textContent = '';
+    this.sairDaEdicao(false);
     const urlCanais = this.element.querySelector<HTMLInputElement>('#ml-url-canais');
     const urlFilmes = this.element.querySelector<HTMLInputElement>('#ml-url-filmes');
     if (urlCanais) urlCanais.value = Api.enderecoSaimo('canais');
@@ -105,6 +112,16 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
     // Com usuário e senha, o campo de cima é o servidor; sem eles, é o link da lista.
     const f = linkDoFormulario(link.value, usuario.value, senha.value);
     if ('erro' in f) { this.aviso.textContent = f.erro; return; }
+    const id = this.editando;
+    if (id) {
+      const antes = MinhasListas.listas().find((x) => x.id === id);
+      const trocouLink = !!antes && f.link !== antes.link;
+      this.fazer(trocouLink ? 'Baixando a lista nova...' : '', async () => {
+        await MinhasListas.editar(id, nome.value, f.link);
+        this.sairDaEdicao(false);
+      });
+      return;
+    }
     this.fazer('Baixando a lista...', async () => {
       await MinhasListas.adicionar(f.link, nome.value);
       link.value = '';
@@ -114,6 +131,34 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
     });
   }
 
+  /** Põe o nome e o link da lista no formulário de cima, para ver e trocar. */
+  private editar(id: string) {
+    const l = MinhasListas.listas().find((x) => x.id === id);
+    if (!l) return;
+    this.editando = id;
+    const campo = (sel: string) => this.element.querySelector<HTMLInputElement>(sel)!;
+    campo('#ml-link').value = l.link;
+    campo('#ml-nome').value = l.nome;
+    campo('#ml-usuario').value = '';
+    campo('#ml-senha').value = '';
+    this.element.querySelector('#ml-add')!.textContent = 'Salvar alterações';
+    (this.element.querySelector('#ml-cancelar') as HTMLElement).style.display = '';
+    this.aviso.textContent = `Editando ${l.nome}: troque o nome ou o link e aperte Salvar alterações.`;
+    SpatialNav.focus(campo('#ml-nome'));
+  }
+
+  private sairDaEdicao(focar: boolean) {
+    const estava = this.editando !== null;
+    this.editando = null;
+    this.element.querySelector('#ml-add')!.textContent = 'Adicionar lista';
+    (this.element.querySelector('#ml-cancelar') as HTMLElement).style.display = 'none';
+    if (estava) {
+      for (const sel of ['#ml-link', '#ml-nome', '#ml-usuario', '#ml-senha']) this.element.querySelector<HTMLInputElement>(sel)!.value = '';
+      this.aviso.textContent = '';
+    }
+    if (focar) SpatialNav.focus(this.element.querySelector<HTMLElement>('#ml-link'));
+  }
+
   private desenhar() {
     this.corpo.innerHTML = '';
     MinhasListas.listas().forEach((l) => {
@@ -121,7 +166,8 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
       const quando = horas < 1 ? 'atualizada agora' : horas < 24 ? `atualizada há ${horas} h` : `atualizada há ${Math.floor(horas / 24)} d`;
       const linha = document.createElement('div');
       linha.className = 'tv-minha-lista';
-      linha.innerHTML = `<div class="t"><b>${l.nome.replace(/</g, '&lt;')}</b><span>${l.total} canais${l.filmes ? `  ·  ${l.filmes} filmes` : ''}${l.series ? `  ·  ${l.series} séries` : ''}  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      linha.innerHTML = `<div class="t"><b>${esc(l.nome)}</b><span class="tv-minha-lista-link">${esc(l.link)}</span><span>${l.total} canais${l.filmes ? `  ·  ${l.filmes} filmes` : ''}${l.series ? `  ·  ${l.series} séries` : ''}  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
       const botao = (texto: string, f: () => void) => {
         const b = document.createElement('div');
         b.className = 'tv-btn nav-focusable';
@@ -130,6 +176,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
         b.addEventListener('click', f);
         linha.appendChild(b);
       };
+      botao('Editar', () => this.editar(l.id));
       botao('Atualizar', () => this.fazer('Atualizando a lista...', () => MinhasListas.atualizar(l.id)));
       botao(l.ativa ? 'Desativar' : 'Ativar', () => this.fazer('', () => MinhasListas.alternar(l.id)));
       let confirmar = false;

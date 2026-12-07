@@ -102,6 +102,7 @@ Em Ajustes, a pessoa cola o link de uma lista `.m3u` comum (ou escolhe um arquiv
 - Lista `.m3u` comum: item com endereço `/movie/…` vira filme e `/series/…` vira episódio (série agrupada pelo nome antes de `S01E01`); sai dos canais.
 - Capa em servidor do painel com nome de id do TMDB (`/images/<id>_big.jpg`, que costuma dar 403) é trocada pela mesma imagem do `image.tmdb.org`.
 - Adulto (categoria ou `is_adult`) só com o parental destravado; no perfil Kids os títulos da lista não aparecem.
+- Editar (3.5.11): cada lista tem **Editar**, que põe o nome e o link no formulário para ver e trocar. Link novo é baixado antes; se não abrir, fica a lista antiga. O link antigo vai para o registro de remoções (`anotarLista`), e a TV agora manda e aplica `minhasRemovidas` como o site, para a lista trocada ou removida não voltar pela conta.
 - Código: `tv-native/src/core/ListaVod.ts` (dados, IndexedDB `saimo-listas-vod`), aba em `tv-native/src/screens/OnDemandScreen.ts`.
 
 ## Custo do proxy

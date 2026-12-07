@@ -163,6 +163,11 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-minha-lista .t { width: 860px; }
 .tv-minha-lista b { display: block; font-size: 34px; font-weight: 500; }
 .tv-minha-lista span { font-size: 26px; color: #A8B4C0; }
+.tv-minha-lista .tv-minha-lista-link { display: block; max-width: 860px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 22px; color: #7C8A98; }
+.tv-minha-lista .t { width: 760px; }
+.tv-minhas-botoes { display: flex; gap: 16px; width: 1100px; }
+.tv-minhas-botoes #ml-add { width: auto; flex: 1; max-width: 1100px; }
+#ml-cancelar { width: 260px; box-sizing: border-box; justify-content: center; margin-bottom: 16px; }
 
 /* Eventos */
 .tv-match-card { background: rgba(255,255,255,.08); border-radius: 26px; }
