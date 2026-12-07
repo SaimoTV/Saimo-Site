@@ -71,6 +71,7 @@ echo "    Pacote webOS (.ipk) gerado com sucesso."
 # o zoom no index.html encolhe tudo para a largura da janela.
 W7="$SAIDA/webos-720"; rm -rf "$W7"; cp -R "$W" "$W7"
 sed -i '' 's/"resolution": "1920x1080"/"resolution": "1280x720"/' "$W7/appinfo.json"
+sips -z 720 1280 "$W7/splash.png" >/dev/null
 sed -i '' 's#</head>#<script>(function(){function z(){var w=window.innerWidth||1920;if(w<1900){document.documentElement.style.zoom=String(w/1920);}}z();window.addEventListener("resize",z);})();</script></head>#' "$W7/index.html"
 npx --yes -p @webosose/ares-cli ares-package "$W7" -o "$SAIDA" --no-minify >/dev/null
 mv "$SAIDA"/br.com.saimo.tv_*_all.ipk "$SAIDA/SaimoTV-LG-720.ipk"
