@@ -7,6 +7,8 @@
   "title": "Saimo TV",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
+  "iconColor": "#e8eaef",
+  "splashBackground": "splash.png",
   "bgColor": "#0a0a0a",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,

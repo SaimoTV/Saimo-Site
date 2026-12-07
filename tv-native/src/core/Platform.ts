@@ -99,6 +99,19 @@ export class Platform {
     return -1;
   }
 
+  /**
+   * VOLTAR na primeira tela do app. Na LG (webOS 23 a 25) o QA exige que um toque leve à
+   * Home da TV: `PalmSystem.platformBack()` faz isso (é o que o webOS.platformBack() da
+   * webOSTV.js chama). Sem ele, fecha o app.
+   */
+  static voltarParaInicioDaTv() {
+    const palm = (window as any).PalmSystem;
+    if (palm && typeof palm.platformBack === 'function') {
+      try { palm.platformBack(); return; } catch (e) { /* cai no fechar */ }
+    }
+    this.exitApp();
+  }
+
   static exitApp() {
     if (this.isTizen) {
       try {

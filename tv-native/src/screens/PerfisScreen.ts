@@ -6,6 +6,7 @@
 
 import { SpatialNav } from '../core/SpatialNav';
 import { State } from '../core/State';
+import { Platform } from '../core/Platform';
 import {
   AVATARES, MAX_NOME, MAX_PERFIS, PRINCIPAL, apagar, ativo, avatarUrl, conferirCodigo, criar, editar, entrar, idAtivo,
   marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, perguntarAoAbrir, definirPerguntar, type Perfil,
@@ -97,6 +98,8 @@ export class PerfisScreen {
     if (this.modo === 'editar') { this.modo = 'gerenciar'; this.desenhar(); return; }
     if (this.modo === 'gerenciar') { this.modo = 'escolher'; this.desenhar(); return; }
     if (!this.obrigatoria) State.setScreen(State.previousScreen === 'perfis' ? 'home' : State.previousScreen);
+    // Escolha de perfil ao abrir é a primeira tela: na LG, VOLTAR vai à Home da TV.
+    else if (Platform.isWebOS) Platform.voltarParaInicioDaTv();
   }
 
   private desenhar() {

@@ -61,10 +61,20 @@ fi
 echo "==> LG (webOS Nativo)"
 W="$SAIDA/webos"; preparar "$W"
 sed "s/%VERSAO%/$VERSAO/" tv/webos/appinfo.json > "$W/appinfo.json"
-cp tv/webos/icon.png tv/webos/largeIcon.png "$W/"
+# Ícones com fundo de cor sólida (exigência do QA da LG; mesma cor do iconColor) e splash.
+cp tv/webos/icon.png tv/webos/largeIcon.png tv/webos/splash.png "$W/"
 npx --yes -p @webosose/ares-cli ares-package "$W" -o "$SAIDA" --no-minify >/dev/null
 mv "$SAIDA"/br.com.saimo.tv_*_all.ipk "$SAIDA/SaimoTV-LG.ipk"
 echo "    Pacote webOS (.ipk) gerado com sucesso."
+
+# LG 1280x720: TVs HD (sem ele a loja deixa as Full HD de fora). A interface é de 1920:
+# o zoom no index.html encolhe tudo para a largura da janela.
+W7="$SAIDA/webos-720"; rm -rf "$W7"; cp -R "$W" "$W7"
+sed -i '' 's/"resolution": "1920x1080"/"resolution": "1280x720"/' "$W7/appinfo.json"
+sed -i '' 's#</head>#<script>(function(){function z(){var w=window.innerWidth||1920;if(w<1900){document.documentElement.style.zoom=String(w/1920);}}z();window.addEventListener("resize",z);})();</script></head>#' "$W7/index.html"
+npx --yes -p @webosose/ares-cli ares-package "$W7" -o "$SAIDA" --no-minify >/dev/null
+mv "$SAIDA"/br.com.saimo.tv_*_all.ipk "$SAIDA/SaimoTV-LG-720.ipk"
+echo "    Pacote webOS 720p (.ipk) gerado com sucesso."
 
 echo ""
 echo "==> Pacotes Nativos Prontos em $SAIDA:"

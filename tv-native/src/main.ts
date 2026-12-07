@@ -221,6 +221,9 @@ class SaimoTVApp {
         State.setScreen('home');
       } else if (current !== 'home') {
         State.setScreen('home');
+      } else if (Platform.isWebOS) {
+        // LG: primeira tela (Início ou boas-vindas), um VOLTAR leva à Home da TV (regra do QA da LG).
+        Platform.voltarParaInicioDaTv();
       } else {
         // Na Home: duplo clique em VOLTAR em menos de 2s encerra o app
         const now = Date.now();
