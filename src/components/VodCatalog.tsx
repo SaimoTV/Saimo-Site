@@ -58,6 +58,9 @@ import {
   episodios,
   generos as lerGeneros,
   categorias as lerCategorias,
+  colecoesDoAcervo,
+  temColecao,
+  type Colecoes,
   temCategoria,
   type Categorias,
   type Categoria,
@@ -317,13 +320,17 @@ export function VodCatalog({
   const [idadeFiltro, setIdadeFiltro] = useState<string>('');
   const [notaFiltro, setNotaFiltro] = useState<string>('');
   const [paisFiltro, setPaisFiltro] = useState<string>('');
+  // Coleção (colecoes.txt): Marvel, DC, Star Wars, Pixar, Netflix, temas...
+  const [colecaoFiltro, setColecaoFiltro] = useState<string>('');
+  const [colecoes, setColecoes] = useState<Colecoes | null>(null);
+  useEffect(() => { void colecoesDoAcervo().then((c) => setColecoes(c.filtros.length ? c : null)); }, []);
   // Muda quando um episódio é marcado ou concluído: refaz os ✓ da lista.
   const [versaoAssistidos, setVersaoAssistidos] = useState(0);
   useEffect(() => aoMudarAssistidos(() => setVersaoAssistidos((v) => v + 1)), []);
   const [ordemFiltro, setOrdemFiltro] = useState<'az' | 'novos' | 'populares' | 'melhores'>('az');
   const [detalhes, setDetalhes] = useState<Detalhes | null>(null);
   useEffect(() => { carregarDetalhes().then((m) => setDetalhes(m.size ? m : null)); }, []);
-  const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || ordemFiltro !== 'az');
+  const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || colecaoFiltro || ordemFiltro !== 'az');
   const [letraFiltro, setLetraFiltro] = useState<string>('A');
   const [termoBusca, setTermoBusca] = useState<string>('');
 
@@ -1022,6 +1029,37 @@ export function VodCatalog({
     };
   }), [fileirasDeGenero]);
 
+  // Fileiras das coleções (Marvel, DC, Star Wars, Pixar, Netflix...): até 12
+  // franquias, 6 estúdios e canais e 4 temas, na raiz e em Filmes/Séries.
+  const fileirasDeColecao = useMemo(() => {
+    if (!colecoes || !generos || !(secao === null || secao === 'filmes' || secao === 'series')) return [];
+    const base: Achado[] = secao === 'filmes' ? todosFilmes : secao === 'series' ? todasSeries : [...todosFilmes, ...todasSeries];
+    if (!base.length) return [];
+    const limite: Record<string, number> = { Franquias: 12, 'Estúdios e canais': 6, Temas: 4 };
+    const porGrupo: Record<string, number> = {};
+    const pop = (a: Achado) => detalheDe(detalhes, a.titulo, a.serie)?.popularidade || 0;
+    const out: { titulo: string; colecao: string; itens: ItemDestaque[] }[] = [];
+    for (const f of colecoes.filtros) {
+      if ((porGrupo[f.grupo] || 0) >= (limite[f.grupo] ?? 4)) continue;
+      const vistos = new Set<string>();
+      const itens: ItemDestaque[] = base
+        .filter((a) => temColecao(colecoes, a.titulo, a.serie, f.id))
+        .sort((a, b) => pop(b) - pop(a))
+        .map((a) => ({ tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: capaDaFicha(generos, a.titulo, a.serie) || '' }))
+        .filter((i) => {
+          const k = `${i.tipo}|${i.titulo.replace(/\s*\(\d{4}\)\s*$/, '').toLowerCase()}`;
+          if (!i.capa || vistos.has(k)) return false;
+          vistos.add(k);
+          return true;
+        })
+        .slice(0, 25);
+      if (itens.length < 6) continue;
+      porGrupo[f.grupo] = (porGrupo[f.grupo] || 0) + 1;
+      out.push({ titulo: f.rotulo, colecao: f.id, itens });
+    }
+    return out;
+  }, [colecoes, generos, secao, todosFilmes, todasSeries, detalhes]);
+
   // Itens em andamento ("Continue assistindo")
   const itensAndamento = useMemo(() => {
     const lista = listaAndamento();
@@ -1581,6 +1619,7 @@ export function VodCatalog({
       if (idadeMax !== null && !(d && d.idade >= 0 && d.idade <= idadeMax)) return false;
       if (notaMin && !(d && d.nota >= notaMin)) return false;
       if (paisFiltro && d?.pais !== paisFiltro) return false;
+      if (colecaoFiltro && !temColecao(colecoes, i.titulo, i.serie, colecaoFiltro)) return false;
       return true;
     });
     // O mesmo título em duas pastas ("Jack" e "Jack (1993)") aparece uma vez só.
@@ -1596,7 +1635,7 @@ export function VodCatalog({
     else if (ordemFiltro === 'populares') lista = [...lista].sort((a, b) => (detalheDe(detalhes, b.titulo, b.serie)?.popularidade || 0) - (detalheDe(detalhes, a.titulo, a.serie)?.popularidade || 0));
     else if (ordemFiltro === 'melhores') lista = [...lista].sort((a, b) => (detalheDe(detalhes, b.titulo, b.serie)?.nota || 0) - (detalheDe(detalhes, a.titulo, a.serie)?.nota || 0));
     return lista;
-  }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, ordemFiltro, detalhes]);
+  }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes]);
 
   const paisesDisponiveis = useMemo(() => paisesDoAcervo(detalhes), [detalhes]);
 
@@ -2022,6 +2061,25 @@ export function VodCatalog({
             </LazyFileira>
           ))}
 
+          {/* Coleções: Marvel, DC, Star Wars, Pixar, Netflix... */}
+          {fileirasDeColecao.map((fc) => (
+            <LazyFileira key={`col-${fc.colecao}`}>
+              <CarrosselFileira
+                titulo={fc.titulo}
+                itens={fc.itens}
+                aoAbrir={abrirItemDestaque}
+                aoPassar={passarItem}
+                verTodos={() => {
+                  setSecao(secao === 'series' ? 'series' : 'filmes');
+                  setGeneroFiltro('');
+                  setColecaoFiltro(fc.colecao);
+                  setModo('explorar');
+                }}
+                rotuloVerTodos={`Todos de ${fc.titulo}`}
+              />
+            </LazyFileira>
+          ))}
+
           {/* Seção Explorar de A a Z */}
           <section className="vod-fileira">
             <header className="vod-fileira-header">
@@ -2176,8 +2234,21 @@ export function VodCatalog({
           )}
 
           {/* Filtros: ano, idade, nota e ordem */}
-          {detalhes && (
+          {(detalhes || colecoes) && (
             <div className="vod-filtros-barra">
+              {colecoes && (
+                <label className={`vod-filtro${colecaoFiltro ? ' ativo' : ''}`}>
+                  <span>Coleção</span>
+                  <select value={colecaoFiltro} onChange={(e) => setColecaoFiltro(e.target.value)}>
+                    <option value="">Todas</option>
+                    {[...new Set(colecoes.filtros.map((f) => f.grupo))].map((g) => (
+                      <optgroup key={g} label={g}>
+                        {colecoes.filtros.filter((f) => f.grupo === g).map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className={`vod-filtro${anosFiltro ? ' ativo' : ''}`}>
                 <span>Ano</span>
                 <select value={anosFiltro} onChange={(e) => setAnosFiltro(e.target.value)}>
@@ -2219,7 +2290,7 @@ export function VodCatalog({
                 </select>
               </label>
               {filtrosExtras && (
-                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setOrdemFiltro('az'); }}>
+                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrdemFiltro('az'); }}>
                   Limpar filtros
                 </button>
               )}

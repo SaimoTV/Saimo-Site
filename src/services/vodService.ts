@@ -898,6 +898,46 @@ export function comBase(base: string, poster: string): string {
  * (`categorias.txt`, gerado por gerar_categorias.py a partir do país de origem
  * e do idioma no TMDB). Título fora do arquivo é filme ou série comum.
  */
+/**
+ * Coleções do acervo: franquias (Marvel, DC, Star Wars...), estúdios e canais
+ * (Pixar, Netflix...) e temas (`colecoes.txt`, gerado por gerar_colecoes.py do
+ * TMDB): "filtro<TAB>id<TAB>grupo<TAB>rótulo" e depois "tipo<TAB>título<TAB>ids".
+ */
+export interface FiltroColecao { id: string; grupo: string; rotulo: string }
+export interface Colecoes { filtros: FiltroColecao[]; mapa: Map<string, string[]> }
+
+let colecoesEmMemoria: Promise<Colecoes> | null = null;
+
+export function colecoesDoAcervo(): Promise<Colecoes> {
+  sincronizar();
+  if (colecoesEmMemoria) return colecoesEmMemoria;
+  colecoesEmMemoria = (async () => {
+    const texto = await arquivo('colecoes.txt');
+    const filtros: FiltroColecao[] = [];
+    const mapa = new Map<string, string[]>();
+    for (const linha of (texto ?? '').split('\n')) {
+      if (!linha || linha[0] === '#') continue;
+      const c = linha.split('\t');
+      if (c[0] === 'filtro' && c.length >= 4) { filtros.push({ id: c[1], grupo: c[2], rotulo: c[3].trim() }); continue; }
+      if (c.length < 3 || (c[0] !== 'f' && c[0] !== 's')) continue;
+      const ids = c[2].split(',').map((x) => x.trim()).filter(Boolean);
+      if (ids.length) mapa.set(`${c[0]}|${c[1]}`, ids);
+    }
+    return { filtros, mapa };
+  })().catch(() => {
+    colecoesEmMemoria = null;
+    return { filtros: [], mapa: new Map() };
+  });
+  return colecoesEmMemoria;
+}
+
+export function temColecao(c: Colecoes | null, titulo: string, serie: boolean, id: string): boolean {
+  if (!c) return false;
+  const k = serie ? 's|' : 'f|';
+  const lista = c.mapa.get(k + titulo) ?? c.mapa.get(k + titulo.replace(/\s*\(\d{4}\)\s*$/, ''));
+  return !!lista && lista.includes(id);
+}
+
 export type Categoria = 'anime' | 'dorama' | 'novela' | 'kids';
 export type Categorias = Map<string, Categoria[]>;
 

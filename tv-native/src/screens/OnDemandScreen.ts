@@ -41,6 +41,9 @@ interface Filtros {
   idade: number | null;
   nota: number;
   pais: string;
+  /** Coleção do colecoes.txt (Marvel, DC, Pixar, Netflix, temas...); '' = todas. */
+  colecao: string;
+  rotuloColecao: string;
   /** 0 todos, 1 só os já assistidos, 2 só os não assistidos. */
   vistos: 0 | 1 | 2;
   ordem: Ordem;
@@ -68,7 +71,7 @@ export class OnDemandScreen {
   private isLoaded = false;
   private filtrosBar: HTMLElement;
   private escolha = new Escolha();
-  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', vistos: 0, ordem: 'destaques' };
+  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, ordem: 'destaques' };
   private geracao = 0;
   /** Categoria escolhida na aba Minhas listas ('' = uma fileira por categoria). */
   private catLista = '';
@@ -122,12 +125,13 @@ export class OnDemandScreen {
 
   private filtrando(): boolean {
     const f = this.filtros;
-    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || f.vistos !== 0 || f.ordem !== 'destaques';
+    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || !!f.colecao || f.vistos !== 0 || f.ordem !== 'destaques';
   }
 
   private renderFiltros() {
     const f = this.filtros;
     const botoes: { id: string; rotulo: string; ativo: boolean; abrir: () => void }[] = [
+      { id: 'colecao', rotulo: `Coleção: ${f.rotuloColecao || 'Todas'}`, ativo: !!f.colecao, abrir: () => this.escolherColecao() },
       { id: 'genero', rotulo: `Gênero: ${f.genero || 'Todos'}`, ativo: !!f.genero, abrir: () => this.escolherGenero() },
       { id: 'ano', rotulo: `Ano: ${f.rotuloAnos || 'Todos'}`, ativo: !!f.anos, abrir: () => this.escolherAno() },
       { id: 'idade', rotulo: `Idade: ${f.idade === null ? 'Todas' : f.idade === 0 ? 'Livre' : `até ${f.idade} anos`}`, ativo: f.idade !== null, abrir: () => this.escolherIdade() },
@@ -138,7 +142,7 @@ export class OnDemandScreen {
     ];
     if (this.filtrando()) {
       botoes.push({ id: 'limpar', rotulo: 'Limpar filtros', ativo: false, abrir: () => {
-        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', vistos: 0, ordem: 'destaques' };
+        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, ordem: 'destaques' };
         this.aplicarFiltros('limpar');
       } });
     }
@@ -218,6 +222,34 @@ export class OnDemandScreen {
     ]);
   }
 
+  /** Franquias, estúdios e canais, temas: Marvel, DC, Star Wars, Pixar, Netflix... */
+  private async escolherColecao() {
+    const [lista, todos] = await Promise.all([Api.fetchColecoes(), Api.fetchFichas()]);
+    if (!lista.length) {
+      this.abrirEscolha('Coleção', 'colecao', [{ rotulo: 'Ainda não há coleções neste acervo', marcada: false, aplicar: () => {} }]);
+      return;
+    }
+    const conta = new Map<string, number>();
+    for (const v of todos) for (const c of lista) if (Api.temColecao(v, c.id)) conta.set(c.id, (conta.get(c.id) || 0) + 1);
+    const opcoes: OpcaoEscolha[] = [{
+      rotulo: 'Todas', marcada: !this.filtros.colecao,
+      aoEscolher: () => { this.filtros.colecao = ''; this.filtros.rotuloColecao = ''; this.aplicarFiltros('colecao'); },
+    }];
+    let grupo = '';
+    for (const c of lista) {
+      const n = conta.get(c.id) || 0;
+      if (!n) continue;
+      opcoes.push({
+        rotulo: `${c.rotulo} (${n.toLocaleString('pt-BR')})`,
+        marcada: this.filtros.colecao === c.id,
+        secao: c.grupo !== grupo ? c.grupo : undefined,
+        aoEscolher: () => { this.filtros.colecao = c.id; this.filtros.rotuloColecao = c.rotulo; this.aplicarFiltros('colecao'); },
+      });
+      grupo = c.grupo;
+    }
+    this.escolha.abrir('Coleção', opcoes);
+  }
+
   private escolherVistos() {
     this.abrirEscolha('Assistidos', 'vistos', ([[0, 'Todos'], [1, 'Só os que já assisti'], [2, 'Só os que não assisti']] as [0 | 1 | 2, string][]).map(([n, rotulo]) => ({
       rotulo, marcada: this.filtros.vistos === n, aplicar: () => { this.filtros.vistos = n; },
@@ -241,7 +273,7 @@ export class OnDemandScreen {
     const geracao = ++this.geracao;
     this.railsContainer.innerHTML = '<div class="tv-filtro-aviso">Procurando no acervo…</div>';
     this.dynamicRails = [];
-    const [todos] = await Promise.all([Api.fetchFichas(), Api.fetchDetalhes(), Api.fetchCategorias()]);
+    const [todos] = await Promise.all([Api.fetchFichas(), Api.fetchDetalhes(), Api.fetchCategorias(), Api.fetchColecoes()]);
     if (geracao !== this.geracao) return;
     const f = this.filtros;
     const cat = this.currentFilter;
@@ -260,6 +292,7 @@ export class OnDemandScreen {
       if (f.idade !== null && !(d && d.idade >= 0 && d.idade <= f.idade)) return false;
       if (f.nota > 0 && !(d && d.nota >= f.nota)) return false;
       if (f.pais && d?.pais !== f.pais) return false;
+      if (f.colecao && !Api.temColecao(v, f.colecao)) return false;
       if (f.vistos !== 0 && assistidos.has(Storage.chaveAssistido(v.title, v.isSeries)) !== (f.vistos === 1)) return false;
       return true;
     });
@@ -564,6 +597,34 @@ export class OnDemandScreen {
       azRail.setCards(this.mapCards(sortedAZ));
       this.railsContainer.appendChild(azRail.getElement());
       this.dynamicRails.push(azRail);
+    }
+    if (this.currentFilter === 'todos' || this.currentFilter === 'filmes' || this.currentFilter === 'series') void this.fileirasDeColecoes();
+  }
+
+  /** Fileiras das coleções mais marcantes (Marvel, DC, Star Wars, Pixar, Netflix...) no fim da aba. */
+  private async fileirasDeColecoes() {
+    const geracao = this.geracao;
+    const aba = this.currentFilter;
+    const [lista, todos] = await Promise.all([Api.fetchColecoes(), Api.fetchFichas(), Api.fetchDetalhes()]);
+    if (geracao !== this.geracao || aba !== this.currentFilter || !lista.length) return;
+    const base = todos.filter((v) => v.poster && (aba === 'todos' || (aba === 'series') === v.isSeries));
+    const porGrupo: Record<string, number> = {};
+    const limite: Record<string, number> = { Franquias: 12, 'Estúdios e canais': 6, Temas: 4 };
+    for (const c of lista) {
+      if ((porGrupo[c.grupo] || 0) >= (limite[c.grupo] ?? 4)) continue;
+      const vistos = new Set<string>();
+      const itens = base.filter((v) => Api.temColecao(v, c.id)).filter((v) => {
+        const k = `${v.isSeries ? 's' : 'f'}|${v.tmdbId || v.title.toLowerCase()}`;
+        if (vistos.has(k)) return false;
+        vistos.add(k);
+        return true;
+      }).sort((a, b) => (Api.detalheDe(b)?.popularidade || 0) - (Api.detalheDe(a)?.popularidade || 0));
+      if (itens.length < 6) continue;
+      porGrupo[c.grupo] = (porGrupo[c.grupo] || 0) + 1;
+      const rail = new Rail(esc(c.rotulo), false);
+      rail.setCards(this.mapCards(itens.slice(0, POR_FILEIRA)));
+      this.railsContainer.appendChild(rail.getElement());
+      this.dynamicRails.push(rail);
     }
   }
 

@@ -752,6 +752,46 @@ export class Api {
     return this.categoriasPedido;
   }
 
+  // ===== COLEÇÕES (Marvel, DC, Star Wars, Pixar, Netflix, temas...) =====
+  // colecoes.txt (gerar_colecoes.py, do TMDB): "filtro<TAB>id<TAB>grupo<TAB>rótulo"
+  // e depois "tipo<TAB>título<TAB>ids".
+  private static colecoesMapa: Map<string, string[]> | null = null;
+  private static colecoesLista: { id: string; grupo: string; rotulo: string }[] = [];
+  private static colecoesPedido: Promise<{ id: string; grupo: string; rotulo: string }[]> | null = null;
+
+  static fetchColecoes(): Promise<{ id: string; grupo: string; rotulo: string }[]> {
+    if (this.colecoesMapa) return Promise.resolve(this.colecoesLista);
+    if (this.colecoesPedido) return this.colecoesPedido;
+    if (!this.enderecoSaimo('filmes')) return Promise.resolve([]);
+    this.colecoesPedido = fetch(`${this.getBaseUrl('filmes')}colecoes.txt`, { cache: 'default' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((texto) => {
+        const mapa = new Map<string, string[]>();
+        const lista: { id: string; grupo: string; rotulo: string }[] = [];
+        for (const linha of texto.split('\n')) {
+          if (!linha || linha[0] === '#') continue;
+          const c = linha.split('\t');
+          if (c[0] === 'filtro' && c.length >= 4) { lista.push({ id: c[1], grupo: c[2], rotulo: c[3].trim() }); continue; }
+          if (c.length < 3 || (c[0] !== 'f' && c[0] !== 's')) continue;
+          const ids = c[2].split(',').map((x) => x.trim()).filter(Boolean);
+          if (ids.length) mapa.set(`${c[0]}|${c[1]}`, ids);
+        }
+        if (mapa.size) { this.colecoesMapa = mapa; this.colecoesLista = lista; }
+        return lista;
+      })
+      .catch(() => [] as { id: string; grupo: string; rotulo: string }[])
+      .finally(() => { this.colecoesPedido = null; });
+    return this.colecoesPedido;
+  }
+
+  static temColecao(item: VODItem, colecao: string): boolean {
+    const m = this.colecoesMapa;
+    if (!m) return false;
+    const k = item.isSeries ? 's|' : 'f|';
+    const lista = m.get(k + item.title) || m.get(k + item.title.replace(/\s*\(\d{4}\)\s*$/, ''));
+    return !!lista && lista.includes(colecao);
+  }
+
   static temCategoria(item: VODItem, categoria: string): boolean {
     const m = this.categoriasMap;
     if (!m) return false;

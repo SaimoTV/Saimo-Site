@@ -9,6 +9,8 @@ import { Platform } from '../core/Platform';
 export interface OpcaoEscolha {
   rotulo: string;
   marcada: boolean;
+  /** Título de seção mostrado antes desta opção (não recebe foco). */
+  secao?: string;
   aoEscolher: () => void;
 }
 
@@ -60,6 +62,12 @@ export class Escolha {
     this.lista.innerHTML = '';
     let marcada: HTMLElement | null = null;
     for (const o of opcoes) {
+      if (o.secao) {
+        const t = document.createElement('div');
+        t.className = 'tv-escolha-secao';
+        t.textContent = o.secao;
+        this.lista.appendChild(t);
+      }
       const b = document.createElement('div');
       b.className = `tv-btn nav-focusable ${o.marcada ? 'primary' : ''}`;
       b.setAttribute('data-nav', 'true');

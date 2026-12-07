@@ -452,3 +452,5 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-guide-prog-title { font-size: 28px !important; }
 .tv-guide-prog-time { font-size: 22px !important; }
 .tv-guide-prog-item { font-size: 22px; }
+
+.tv-escolha-secao { flex-shrink: 0; margin: 14px 4px 2px; font-size: 18px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #4fe3d0; }
