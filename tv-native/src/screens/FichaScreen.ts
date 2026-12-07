@@ -245,6 +245,9 @@ export class FichaScreen {
         await Addons.resolveSeriesEpisodes(item);
       }
       if (this.currentItem !== item) return;
+      // Série de lista do usuário: a sinopse e o fundo podem vir junto com os episódios.
+      if (item.overview) this.synopsisEl.textContent = item.overview;
+      if (item.backdrop && this.backdropEl.src !== item.backdrop) this.backdropEl.src = item.backdrop;
       // A ficha abre na temporada onde a pessoa parou.
       this.currentSeasonIdx = this.indicesDoProgresso(item)[0];
       // Temporadas e episódios aparecem já; as imagens e sinopses do TMDB

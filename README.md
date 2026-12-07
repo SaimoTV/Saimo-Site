@@ -97,6 +97,13 @@ Em Ajustes, a pessoa cola o link de uma lista `.m3u` comum (ou escolhe um arquiv
 - Download e armazenamento: `src/services/minhasListas.ts`. Tenta direto; se o servidor não liberar CORS, usa `/api/proxy?raw=1` (`functions/api/proxy.ts`).
 - Tela: `src/telas/MinhasListas.tsx`.
 
+**TVs Samsung e LG (tv-native, 3.5.11):** filmes e séries da lista vão para o On Demand, na aba "Minhas listas" (e duas fileiras no topo de "Todos"); os canais ao vivo continuam no Ao vivo.
+- Conta Xtream (`get.php`/`player_api.php`): filmes e séries pela API (`get_vod_streams`, `get_series` e categorias); episódios só ao abrir a série (`get_series_info`). Atualiza a cada 12 h.
+- Lista `.m3u` comum: item com endereço `/movie/…` vira filme e `/series/…` vira episódio (série agrupada pelo nome antes de `S01E01`); sai dos canais.
+- Capa em servidor do painel com nome de id do TMDB (`/images/<id>_big.jpg`, que costuma dar 403) é trocada pela mesma imagem do `image.tmdb.org`.
+- Adulto (categoria ou `is_adult`) só com o parental destravado; no perfil Kids os títulos da lista não aparecem.
+- Código: `tv-native/src/core/ListaVod.ts` (dados, IndexedDB `saimo-listas-vod`), aba em `tv-native/src/screens/OnDemandScreen.ts`.
+
 ## Custo do proxy
 
 Cada pedido a `/api/proxy` é uma invocação paga das Pages Functions (o plano de

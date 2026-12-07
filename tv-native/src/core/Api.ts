@@ -7,6 +7,7 @@ import { ehKids, idadeMaximaKids } from '../../../src/perfis/kids';
 
 import { Storage } from './Storage';
 import { MinhasListas } from './MinhasListas';
+import { ListaVod } from './ListaVod';
 import { LOJA } from '../loja';
 import { Addons, TvAddonStreamOption } from './Addons';
 import { resolveImdbToTmdb } from '../../../src/utils/addonClient';
@@ -82,6 +83,8 @@ export interface VODItem {
   /** Dados extras do TMDB para a ficha. */
   extras?: { rotulo: string; valor: string }[];
   tagline?: string;
+  /** Título de uma lista do usuário (Minhas listas): de qual lista e como achar os episódios. */
+  lista?: { id: string; grupo: string; adulto: boolean; novo: number; serie?: string; indice?: number };
   seasons?: {
     seasonNumber: number;
     episodes: {
@@ -841,8 +844,9 @@ export class Api {
   }
 
   static getSearchPool(): VODItem[] {
-    if (this.vodCache.length > 0) return this.vodCache.filter((i) => this.liberadoNoKids(i));
-    return this.getDestaquesFlat();
+    const daLista = ListaVod.itens().filter((i) => this.liberadoNoKids(i));
+    if (this.vodCache.length > 0) return this.vodCache.filter((i) => this.liberadoNoKids(i)).concat(daLista);
+    return this.getDestaquesFlat().concat(daLista);
   }
 
   // ===== RESOLUÇÃO REAL DE FONTES DE FILME =====
@@ -893,6 +897,7 @@ export class Api {
   // ===== RESOLUÇÃO REAL DE EPISÓDIOS DE SÉRIES =====
   static async resolveSeriesEpisodes(item: VODItem): Promise<void> {
     if (item.seasons && item.seasons.length > 0) return;
+    if (item.lista) { await ListaVod.episodios(item); return; }
 
     if (!this.enderecoSaimo('filmes')) {
       if (Addons.hasEnabled()) {

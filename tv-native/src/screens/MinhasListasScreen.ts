@@ -121,7 +121,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
       const quando = horas < 1 ? 'atualizada agora' : horas < 24 ? `atualizada há ${horas} h` : `atualizada há ${Math.floor(horas / 24)} d`;
       const linha = document.createElement('div');
       linha.className = 'tv-minha-lista';
-      linha.innerHTML = `<div class="t"><b>${l.nome.replace(/</g, '&lt;')}</b><span>${l.total} canais  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
+      linha.innerHTML = `<div class="t"><b>${l.nome.replace(/</g, '&lt;')}</b><span>${l.total} canais${l.filmes ? `  ·  ${l.filmes} filmes` : ''}${l.series ? `  ·  ${l.series} séries` : ''}  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
       const botao = (texto: string, f: () => void) => {
         const b = document.createElement('div');
         b.className = 'tv-btn nav-focusable';

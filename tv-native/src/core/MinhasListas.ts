@@ -7,9 +7,10 @@ import { chaveDoNome, ehRestrito, lerM3u } from '../../../src/utils/leitorM3u';
 import { canaisXtream, deLink, ErroXtream } from '../../../src/utils/xtream';
 import type { CanalLido } from '../../../src/utils/leitorM3u';
 import { State } from './State';
+import { ehVod, ListaVod } from './ListaVod';
 import type { Channel } from './Api';
 
-export interface MinhaLista { id: string; nome: string; link: string; atualizadaEm: number; ativa: boolean; total: number; }
+export interface MinhaLista { id: string; nome: string; link: string; atualizadaEm: number; ativa: boolean; total: number; filmes?: number; series?: number; }
 
 const CHAVE = 'saimo_tv_minhas_listas';
 const DOZE_HORAS = 12 * 3600 * 1000;
@@ -46,7 +47,7 @@ async function ler(id: string): Promise<CanalLido[]> {
 }
 
 /** Baixa um texto (M3U ou resposta da API). Erro genérico, sem o endereço. */
-async function buscarTexto(url: string): Promise<string> {
+export async function buscarTexto(url: string): Promise<string> {
   const ctrl = new AbortController();
   const prazo = setTimeout(() => ctrl.abort(), 30000);
   let texto = '';
@@ -63,23 +64,34 @@ async function buscarTexto(url: string): Promise<string> {
   return texto;
 }
 
-async function baixar(link: string): Promise<CanalLido[]> {
+/** Canais ao vivo da lista, e quantos filmes e séries ela trouxe para o On Demand. */
+async function baixar(id: string, link: string): Promise<{ canais: CanalLido[]; filmes: number; series: number }> {
   if (!/^https?:\/\//i.test(link)) throw new Error('O link precisa começar com http:// ou https://');
   // Conta com usuário e senha (Xtream): lê pela API do servidor.
   const conta = deLink(link);
   if (conta) {
+    let canais: CanalLido[];
     try {
-      return await canaisXtream(conta, buscarTexto, lerM3u);
+      canais = await canaisXtream(conta, buscarTexto, lerM3u);
     } catch (e) {
       throw e instanceof ErroXtream ? new Error(e.message) : e;
     }
+    // Filmes e séries da conta vão para o On Demand (a API traz separado).
+    // Sem API (o servidor só deu o M3U): separa os filmes/episódios do próprio M3U.
+    const vod = await ListaVod.baixarConta(id, link);
+    if (!vod) {
+      if (canais.some((c) => ehVod(c.fontes[0]?.url || ''))) return ListaVod.separarDoM3u(id, canais);
+      return { canais, ...ListaVod.contagem(id) };
+    }
+    return { canais: canais.filter((c) => !ehVod(c.fontes[0]?.url || '')), ...vod };
   }
   const texto = await buscarTexto(link);
   const limpo = texto.replace(/^﻿+/, '').trimStart();
   if (!limpo.toUpperCase().startsWith('#EXTM3U') && !/#EXTINF/i.test(limpo)) throw new Error('Isso não parece uma lista .m3u');
-  const canais = lerM3u(texto);
-  if (!canais.length) throw new Error('Essa lista não tem canais');
-  return canais;
+  // Filmes e episódios de série da lista saem dos canais e vão para o On Demand.
+  const r = ListaVod.separarDoM3u(id, lerM3u(texto));
+  if (!r.canais.length && !r.filmes && !r.series) throw new Error('Essa lista não tem canais');
+  return r;
 }
 
 export class MinhasListas {
@@ -99,18 +111,18 @@ export class MinhasListas {
   static async adicionar(link: string, nome: string) {
     const atuais = this.listas();
     if (atuais.length >= 10) throw new Error('Já são 10 listas: remova uma antes');
-    const canais = await baixar(link.trim());
     const id = Date.now().toString(36);
+    const { canais, filmes, series } = await baixar(id, link.trim());
     await guardar(id, canais);
-    this.salvar([...atuais, { id, nome: nome.trim() || `Lista ${atuais.length + 1}`, link: link.trim(), atualizadaEm: Date.now(), ativa: true, total: canais.length }]);
+    this.salvar([...atuais, { id, nome: nome.trim() || `Lista ${atuais.length + 1}`, link: link.trim(), atualizadaEm: Date.now(), ativa: true, total: canais.length, filmes, series }]);
   }
 
   static async atualizar(id: string) {
     const l = this.listas().find((x) => x.id === id);
     if (!l) return;
-    const canais = await baixar(l.link);
+    const { canais, filmes, series } = await baixar(id, l.link);
     await guardar(id, canais);
-    this.salvar(this.listas().map((x) => (x.id === id ? { ...x, atualizadaEm: Date.now(), total: canais.length } : x)));
+    this.salvar(this.listas().map((x) => (x.id === id ? { ...x, atualizadaEm: Date.now(), total: canais.length, filmes, series } : x)));
   }
 
   static alternar(id: string) {
@@ -119,6 +131,7 @@ export class MinhasListas {
 
   static async remover(id: string) {
     await guardar(id, null);
+    await ListaVod.esquecer(id);
     this.salvar(this.listas().filter((x) => x.id !== id));
   }
 
@@ -131,6 +144,8 @@ export class MinhasListas {
         try { await this.atualizar(l.id); } catch { /* fica a guardada */ }
       }
       for (const c of await ler(l.id)) {
+        // Lista guardada antes da 3.5.11: filme/episódio ainda junto dos canais.
+        if (ehVod(c.fontes[0]?.url || '')) continue;
         if (!State.unlockedExtras && ehRestrito(c)) continue;
         saida.push({
           id: `minha-${l.id}-${chaveDoNome(c.nome)}`,
@@ -151,3 +166,7 @@ export class MinhasListas {
     return saida.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   }
 }
+
+// O On Demand das listas usa a mesma busca e as mesmas listas desta tela.
+ListaVod.buscar = buscarTexto;
+ListaVod.listas = () => MinhasListas.listas();

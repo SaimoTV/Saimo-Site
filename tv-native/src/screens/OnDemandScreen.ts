@@ -8,6 +8,7 @@ import { State } from '../core/State';
 import { Storage } from '../core/Storage';
 import { nomeDoPais } from '../../../src/services/infoDosTitulos';
 import { Api, VODItem, DestaqueFila, Novelinha } from '../core/Api';
+import { ListaVod } from '../core/ListaVod';
 import { paradaDaNovelinha } from './NovelinhaScreen';
 import { HeroBanner } from '../components/HeroBanner';
 import { Rail, CardModel } from '../components/Rail';
@@ -15,7 +16,10 @@ import { SpatialNav } from '../core/SpatialNav';
 import { Escolha, OpcaoEscolha } from '../components/Escolha';
 import { icone } from '../components/Icones';
 
-export type CategoryFilter = 'todos' | 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas';
+export type CategoryFilter = 'todos' | 'listas' | 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas';
+
+/** Texto da lista do usuário vai para o HTML (título da fileira) sem poder abrir tags. */
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 /** Categoria do categorias.txt de cada aba que vem dele. */
 const CATEGORIA_DA_ABA: Partial<Record<CategoryFilter, string>> = {
@@ -66,6 +70,9 @@ export class OnDemandScreen {
   private escolha = new Escolha();
   private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', vistos: 0, ordem: 'destaques' };
   private geracao = 0;
+  /** Categoria escolhida na aba Minhas listas ('' = uma fileira por categoria). */
+  private catLista = '';
+  private qtdLista = -1;
 
   constructor() {
     this.element = document.createElement('div');
@@ -79,6 +86,7 @@ export class OnDemandScreen {
     this.heroBanner = new HeroBanner();
     this.element.appendChild(this.heroBanner.getElement());
 
+    State.on('extras-unlocked', () => this.listaMudou());
     State.on('addons-changed', () => {
       Api.invalidateDestaquesCache();
       this.isLoaded = false;
@@ -238,7 +246,8 @@ export class OnDemandScreen {
     const f = this.filtros;
     const cat = this.currentFilter;
     let base = todos.length > 0 ? todos : Api.getDestaquesFlat();
-    if (cat === 'filmes') base = base.filter((v) => !v.isSeries);
+    if (cat === 'listas') base = ListaVod.itens().filter((v) => Api.liberadoNoKids(v));
+    else if (cat === 'filmes') base = base.filter((v) => !v.isSeries);
     else if (cat === 'series') base = base.filter((v) => v.isSeries);
     else if (CATEGORIA_DA_ABA[cat]) base = base.filter((v) => Api.temCategoria(v, CATEGORIA_DA_ABA[cat]!));
     const anoDe = (v: VODItem) => Api.detalheDe(v)?.ano || parseInt((v.title.match(/\((\d{4})\)\s*$/) || [])[1] || v.year || '0', 10) || 0;
@@ -294,6 +303,7 @@ export class OnDemandScreen {
 
     const chips: { id: CategoryFilter; label: string; color: string }[] = [
       { id: 'todos', label: 'Todos os Conteúdos', color: '#00e3ff' },
+      ...(ListaVod.temAlgo() ? [{ id: 'listas' as CategoryFilter, label: 'Minhas listas', color: '#FFD166' }] : []),
       { id: 'filmes', label: 'Filmes', color: '#4FE3D0' },
       { id: 'series', label: 'Séries', color: '#7AA2FF' },
       { id: 'animes', label: 'Animes', color: '#FFB454' },
@@ -317,6 +327,7 @@ export class OnDemandScreen {
       chip.addEventListener('click', () => {
         if (this.currentFilter === c.id) return;
         this.currentFilter = c.id;
+        this.catLista = '';
         this.renderCategoryChips();
         this.filterAndPopulateRails();
         const activeChip = this.filterBar.querySelector<HTMLElement>(`#chip-${c.id}`);
@@ -345,6 +356,10 @@ export class OnDemandScreen {
       SpatialNav.focus(activeChip);
     }
 
+    // Filmes e séries das listas do usuário (Minhas listas): lidos do aparelho e
+    // atualizados a cada 12 h. Só redesenha se a quantidade mudou.
+    ListaVod.carregar().then(() => this.listaMudou()).catch(() => {});
+
     // 3. Atualização não bloqueante em background se necessário
     if (!this.isLoaded || Api.getCachedDestaquesSync().length === 0) {
       this.isLoaded = true;
@@ -360,13 +375,127 @@ export class OnDemandScreen {
     this.element.classList.add('hidden');
   }
 
+  private listaMudou() {
+    const qtd = ListaVod.itens().length;
+    if (qtd === this.qtdLista) return;
+    const antes = this.qtdLista;
+    this.qtdLista = qtd;
+    if (antes === -1 && !qtd) return;
+    if (this.element.classList.contains('hidden')) return;
+    const foco = SpatialNav.getCurrent();
+    const focoId = foco && this.filterBar.contains(foco) ? foco.id : '';
+    if (!qtd && this.currentFilter === 'listas') this.currentFilter = 'todos';
+    this.renderCategoryChips();
+    // Só refaz as fileiras se a pessoa ainda não entrou nelas (não rouba o foco).
+    const noConteudo = !!foco && this.railsContainer.contains(foco);
+    if (!noConteudo && (this.currentFilter === 'todos' || this.currentFilter === 'listas')) this.filterAndPopulateRails();
+    const volta = focoId ? this.filterBar.querySelector<HTMLElement>(`#${focoId}`) : null;
+    if (volta) SpatialNav.focus(volta);
+  }
+
+  /** Aba Minhas listas: uma fileira por categoria da lista, ou uma categoria inteira. */
+  private mostrarListas() {
+    this.railsContainer.innerHTML = '';
+    this.dynamicRails = [];
+    const cats = ListaVod.categorias().map((c) => ({ ...c, itens: c.itens.filter((v) => Api.liberadoNoKids(v)) })).filter((c) => c.itens.length);
+    if (!cats.length) {
+      this.railsContainer.innerHTML = '<div class="tv-filtro-aviso">Sua lista não tem filmes nem séries.</div>';
+      return;
+    }
+    const total = cats.reduce((n, c) => n + c.itens.length, 0);
+    const escolhida = cats.find((c) => c.titulo === this.catLista);
+    if (!escolhida) this.catLista = '';
+
+    // Botão de categoria (todas as categorias da lista, com a quantidade).
+    const barra = document.createElement('div');
+    barra.className = 'tv-filtros';
+    const botao = document.createElement('div');
+    botao.className = `tv-filtro nav-focusable ${escolhida ? 'ativo' : ''}`;
+    botao.setAttribute('data-nav', 'true');
+    botao.id = 'filtro-catlista';
+    botao.innerHTML = `<span>Categoria: ${esc(escolhida ? escolhida.titulo : 'Todas')}</span>${icone('expand')}`;
+    botao.addEventListener('click', () => {
+      const opcoes: OpcaoEscolha[] = [
+        { rotulo: `Todas (${total.toLocaleString('pt-BR')})`, marcada: !this.catLista, aoEscolher: () => this.escolherCatLista('') },
+        ...cats.map((c) => ({ rotulo: `${c.titulo} (${c.itens.length.toLocaleString('pt-BR')})`, marcada: this.catLista === c.titulo, aoEscolher: () => this.escolherCatLista(c.titulo) })),
+      ];
+      this.escolha.abrir('Categoria da sua lista', opcoes);
+    });
+    barra.appendChild(botao);
+    this.railsContainer.appendChild(barra);
+
+    const fileiras: { titulo: string; itens: VODItem[] }[] = [];
+    if (escolhida) {
+      const lista = escolhida.itens.slice(0, POR_FILEIRA * 40);
+      for (let i = 0; i < lista.length; i += POR_FILEIRA) {
+        fileiras.push({ titulo: i === 0 ? `${escolhida.titulo} · ${escolhida.itens.length.toLocaleString('pt-BR')} títulos` : 'Mais', itens: lista.slice(i, i + POR_FILEIRA) });
+      }
+      if (escolhida.itens.length > lista.length) {
+        fileiras.push({ titulo: 'Para achar o resto, use a Busca', itens: [] });
+      }
+    } else {
+      const itens = cats.reduce((a, c) => a.concat(c.itens), [] as VODItem[]);
+      const novosF = itens.filter((v) => !v.isSeries && v.lista!.novo).sort((a, b) => b.lista!.novo - a.lista!.novo).slice(0, POR_FILEIRA);
+      const novasS = itens.filter((v) => v.isSeries && v.lista!.novo).sort((a, b) => b.lista!.novo - a.lista!.novo).slice(0, POR_FILEIRA);
+      if (novosF.length >= 4) fileiras.push({ titulo: 'Filmes adicionados por último', itens: novosF });
+      if (novasS.length >= 4) fileiras.push({ titulo: 'Séries atualizadas por último', itens: novasS });
+      for (const c of cats.slice(0, 40)) fileiras.push({ titulo: `${c.titulo} · ${c.itens.length.toLocaleString('pt-BR')}`, itens: c.itens.slice(0, POR_FILEIRA) });
+      if (cats.length > 40) fileiras.push({ titulo: 'Mais categorias no botão Categoria', itens: [] });
+    }
+    for (const f of fileiras) {
+      if (!f.itens.length) {
+        const aviso = document.createElement('div');
+        aviso.className = 'tv-filtro-aviso';
+        aviso.textContent = f.titulo;
+        this.railsContainer.appendChild(aviso);
+        continue;
+      }
+      const rail = new Rail(esc(f.titulo), false);
+      rail.setCards(this.mapCards(f.itens));
+      this.railsContainer.appendChild(rail.getElement());
+      this.dynamicRails.push(rail);
+    }
+  }
+
+  private escolherCatLista(cat: string) {
+    this.catLista = cat;
+    this.mostrarListas();
+    const alvo = this.railsContainer.querySelector<HTMLElement>('#filtro-catlista');
+    if (alvo) SpatialNav.focus(alvo);
+  }
+
+  /** Duas fileiras da lista do usuário no topo de "Todos". */
+  private fileirasDaListaNoTodos() {
+    const itens = ListaVod.itens().filter((v) => Api.liberadoNoKids(v));
+    if (!itens.length) return;
+    const recentes = (series: boolean) => itens.filter((v) => v.isSeries === series)
+      .sort((a, b) => b.lista!.novo - a.lista!.novo).slice(0, POR_FILEIRA);
+    for (const [titulo, lista] of [['Filmes da sua lista', recentes(false)], ['Séries da sua lista', recentes(true)]] as [string, VODItem[]][]) {
+      if (lista.length < 4) continue;
+      const rail = new Rail(titulo, false);
+      rail.setCards(this.mapCards(lista));
+      this.railsContainer.appendChild(rail.getElement());
+      this.dynamicRails.push(rail);
+    }
+  }
+
   private filterAndPopulateRails() {
     if (this.filtrando()) {
       this.mostrarResultados();
       return;
     }
     this.geracao++;
+    if (this.currentFilter === 'listas') {
+      if (ListaVod.temAlgo()) { this.mostrarListas(); return; }
+      this.currentFilter = 'todos';
+      this.renderCategoryChips();
+    }
     const allFilas = Api.getCachedDestaquesSync();
+    // Sem catálogo do Saimo, mas com filmes/séries na lista do usuário: abre neles.
+    if (allFilas.length === 0 && this.currentFilter === 'todos' && ListaVod.temAlgo()) {
+      this.mostrarListas();
+      return;
+    }
     if (allFilas.length === 0) {
       this.railsContainer.innerHTML =
         '<div class="tv-filtro-aviso">Nenhum catálogo disponível. Adicione uma lista de filmes ou configure Addons Stremio em Ajustes.</div>';
@@ -409,6 +538,7 @@ export class OnDemandScreen {
     // Limpa os trilhos existentes do contêiner
     this.railsContainer.innerHTML = '';
     this.dynamicRails = [];
+    if (this.currentFilter === 'todos') this.fileirasDaListaNoTodos();
 
     // Cria os trilhos dinâmicos
     matchingFilas.forEach((f) => {
