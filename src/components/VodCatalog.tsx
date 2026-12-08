@@ -1586,14 +1586,15 @@ export function VodCatalog({
         .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
     }
 
-    const base = secao === 'series' ? todasSeries : todosFilmes;
+    // Sem seção (vindo dos filtros do alto do On Demand): filmes e séries juntos.
+    const base = secao === 'series' ? todasSeries : secao === 'filmes' ? todosFilmes : [...todosFilmes, ...todasSeries];
     let filtrados = base;
     // Com ano, idade, nota ou ordem escolhidos, a busca é na seção inteira.
     if (letraFiltro && !filtrosExtras) {
       filtrados = filtrados.filter((a) => a.letra === letraFiltro);
     }
     if (generoFiltro && generos) {
-      filtrados = filtrados.filter((a) => temGenero(generos, a.titulo, secao === 'series', generoFiltro));
+      filtrados = filtrados.filter((a) => temGenero(generos, a.titulo, a.serie, generoFiltro));
     }
     return filtrados.map((a) => ({
       chave: `${a.serie ? 's' : 'f'}:${a.titulo}:${a.ano}`,
@@ -1638,6 +1639,98 @@ export function VodCatalog({
   }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes]);
 
   const paisesDisponiveis = useMemo(() => paisesDoAcervo(detalhes), [detalhes]);
+
+  /**
+   * Os filtros do acervo (coleção, ano, idade, nota, país, ordem; no alto das
+   * fileiras também tipo e gênero). Valem para o acervo inteiro: escolher um
+   * nas fileiras abre a grade já filtrada (sem seção, filmes e séries juntos).
+   */
+  const barraDeFiltros = (noTopo: boolean) => {
+    const mudar = (fn: () => void) => { fn(); if (modo !== 'explorar') setModo('explorar'); };
+    return (
+      <div className={`vod-filtros-barra${noTopo ? ' vod-filtros-topo' : ''}`}>
+              {noTopo && secao === null && (
+                <label className="vod-filtro">
+                  <span>Tipo</span>
+                  <select value="" onChange={(e) => { const v = e.target.value as '' | 'filmes' | 'series'; if (v) { setSecao(v); setModo('explorar'); } }}>
+                    <option value="">Filmes e séries</option>
+                    <option value="filmes">Só filmes</option>
+                    <option value="series">Só séries</option>
+                  </select>
+                </label>
+              )}
+              {noTopo && generos && generos.todos.length > 0 && (
+                <label className={`vod-filtro${generoFiltro ? ' ativo' : ''}`}>
+                  <span>Gênero</span>
+                  <select value={generoFiltro} onChange={(e) => mudar(() => setGeneroFiltro(e.target.value))}>
+                    <option value="">Todos</option>
+                    {generos.todos.map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </label>
+              )}
+
+              {colecoes && (
+                <label className={`vod-filtro${colecaoFiltro ? ' ativo' : ''}`}>
+                  <span>Coleção</span>
+                  <select value={colecaoFiltro} onChange={(e) => mudar(() => setColecaoFiltro(e.target.value))}>
+                    <option value="">Todas</option>
+                    {[...new Set(colecoes.filtros.map((f) => f.grupo))].map((g) => (
+                      <optgroup key={g} label={g}>
+                        {colecoes.filtros.filter((f) => f.grupo === g).map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className={`vod-filtro${anosFiltro ? ' ativo' : ''}`}>
+                <span>Ano</span>
+                <select value={anosFiltro} onChange={(e) => mudar(() => setAnosFiltro(e.target.value))}>
+                  <option value="">Todos</option>
+                  {faixasDeAno().map((f) => <option key={f.rotulo} value={f.rotulo}>{f.rotulo}</option>)}
+                </select>
+              </label>
+              <label className={`vod-filtro${idadeFiltro ? ' ativo' : ''}`}>
+                <span>Idade</span>
+                <select value={idadeFiltro} onChange={(e) => mudar(() => setIdadeFiltro(e.target.value))}>
+                  <option value="">Todas</option>
+                  <option value="0">Livre</option>
+                  {[10, 12, 14, 16].map((i) => <option key={i} value={String(i)}>Até {i} anos</option>)}
+                </select>
+              </label>
+              <label className={`vod-filtro${notaFiltro ? ' ativo' : ''}`}>
+                <span>Nota</span>
+                <select value={notaFiltro} onChange={(e) => mudar(() => setNotaFiltro(e.target.value))}>
+                  <option value="">Qualquer</option>
+                  {[6, 7, 8].map((n) => <option key={n} value={String(n)}>{n} ou mais</option>)}
+                </select>
+              </label>
+              {paisesDisponiveis.length > 0 && (
+                <label className={`vod-filtro${paisFiltro ? ' ativo' : ''}`}>
+                  <span>País</span>
+                  <select value={paisFiltro} onChange={(e) => mudar(() => setPaisFiltro(e.target.value))}>
+                    <option value="">Todos</option>
+                    {paisesDisponiveis.map((c) => <option key={c} value={c}>{nomeDoPais(c)}</option>)}
+                  </select>
+                </label>
+              )}
+              <label className={`vod-filtro${ordemFiltro !== 'az' ? ' ativo' : ''}`}>
+                <span>Ordem</span>
+                <select value={ordemFiltro} onChange={(e) => mudar(() => setOrdemFiltro(e.target.value as typeof ordemFiltro))}>
+                  <option value="az">A–Z</option>
+                  <option value="populares">Mais populares</option>
+                  <option value="melhores">Mais bem avaliados</option>
+                  <option value="novos">Mais novos</option>
+                </select>
+              </label>
+              {filtrosExtras && (
+                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrdemFiltro('az'); }}>
+                  Limpar filtros
+                </button>
+              )}
+              {modo === 'explorar' && <span className="vod-filtro-total">{itensFiltrados.length.toLocaleString('pt-BR')} títulos</span>}
+                  </div>
+    );
+  };
 
   return (
     <div className="vod-catalog">
@@ -1794,6 +1887,7 @@ export function VodCatalog({
       {/* ── Exibição: FILEIRAS (Modo Principal) ── */}
       {modo === 'fileiras' && secao !== 'novelinhas' && (
         <div className="vod-conteudo-fileiras">
+          {(secao === null || secao === 'filmes' || secao === 'series') && (detalhes || colecoes || generos) && barraDeFiltros(true)}
           {/* Fileira 1: Categorias (Quando na raiz On Demand) */}
           {secao === null && (
             <section className="vod-fileira">
@@ -2233,70 +2327,8 @@ export function VodCatalog({
             </div>
           )}
 
-          {/* Filtros: ano, idade, nota e ordem */}
-          {(detalhes || colecoes) && (
-            <div className="vod-filtros-barra">
-              {colecoes && (
-                <label className={`vod-filtro${colecaoFiltro ? ' ativo' : ''}`}>
-                  <span>Coleção</span>
-                  <select value={colecaoFiltro} onChange={(e) => setColecaoFiltro(e.target.value)}>
-                    <option value="">Todas</option>
-                    {[...new Set(colecoes.filtros.map((f) => f.grupo))].map((g) => (
-                      <optgroup key={g} label={g}>
-                        {colecoes.filtros.filter((f) => f.grupo === g).map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className={`vod-filtro${anosFiltro ? ' ativo' : ''}`}>
-                <span>Ano</span>
-                <select value={anosFiltro} onChange={(e) => setAnosFiltro(e.target.value)}>
-                  <option value="">Todos</option>
-                  {faixasDeAno().map((f) => <option key={f.rotulo} value={f.rotulo}>{f.rotulo}</option>)}
-                </select>
-              </label>
-              <label className={`vod-filtro${idadeFiltro ? ' ativo' : ''}`}>
-                <span>Idade</span>
-                <select value={idadeFiltro} onChange={(e) => setIdadeFiltro(e.target.value)}>
-                  <option value="">Todas</option>
-                  <option value="0">Livre</option>
-                  {[10, 12, 14, 16].map((i) => <option key={i} value={String(i)}>Até {i} anos</option>)}
-                </select>
-              </label>
-              <label className={`vod-filtro${notaFiltro ? ' ativo' : ''}`}>
-                <span>Nota</span>
-                <select value={notaFiltro} onChange={(e) => setNotaFiltro(e.target.value)}>
-                  <option value="">Qualquer</option>
-                  {[6, 7, 8].map((n) => <option key={n} value={String(n)}>{n} ou mais</option>)}
-                </select>
-              </label>
-              {paisesDisponiveis.length > 0 && (
-                <label className={`vod-filtro${paisFiltro ? ' ativo' : ''}`}>
-                  <span>País</span>
-                  <select value={paisFiltro} onChange={(e) => setPaisFiltro(e.target.value)}>
-                    <option value="">Todos</option>
-                    {paisesDisponiveis.map((c) => <option key={c} value={c}>{nomeDoPais(c)}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className={`vod-filtro${ordemFiltro !== 'az' ? ' ativo' : ''}`}>
-                <span>Ordem</span>
-                <select value={ordemFiltro} onChange={(e) => setOrdemFiltro(e.target.value as typeof ordemFiltro)}>
-                  <option value="az">A–Z</option>
-                  <option value="populares">Mais populares</option>
-                  <option value="melhores">Mais bem avaliados</option>
-                  <option value="novos">Mais novos</option>
-                </select>
-              </label>
-              {filtrosExtras && (
-                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrdemFiltro('az'); }}>
-                  Limpar filtros
-                </button>
-              )}
-              <span className="vod-filtro-total">{itensFiltrados.length.toLocaleString('pt-BR')} títulos</span>
-            </div>
-          )}
+          {/* Filtros: coleção, ano, idade, nota, país e ordem */}
+          {(detalhes || colecoes) && barraDeFiltros(false)}
 
           {/* Grade de Cartões */}
           <div className="vod-grade-cards">
