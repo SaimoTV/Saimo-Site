@@ -25,7 +25,7 @@ acrescentar um recurso nos apps, acrescente o cartão em `TUDO`. Depois dela vê
 **Feito para o controle remoto** (`TECLAS_AO_VIVO`/`TECLAS_MULTI`) e **Leve de verdade** (`MEDIDAS`, as medições
 do aparelho de 1 GB). Recurso novo num app específico entra também nos destaques dele em `APPS`. O topo dela é uma réplica da
 interface real (`TelaDoApp.tsx`: Início, Ao vivo e On Demand, com lista de
-demonstração), mais `/formato` (formato de lista do Saimo), `/privacidade`, `/termos`, `/conteudo`, `/exclusao-de-dados` e `/suporte`. O e-mail de
+demonstração), mais `/formato` (formato de lista do Saimo: canais, EPG, acervo, animes, doramas, novelas, novelinhas, coleções e a pasta do Roku; cópia do `docs/formato-saimo.md` do SaimoPlayer), `/privacidade`, `/termos`, `/conteudo`, `/exclusao-de-dados` e `/suporte`. O e-mail de
 contato e o responsável legal ficam em `src/landing/config.ts`. A aba iPhone de `/app`
 avisa que o app para iPhone vem em breve. A aba Linux oferece o AppImage (x86_64, ou ARM quando o
 navegador se anuncia ARM) e, embaixo, o `.deb` e os pacotes de ARM. Os links de download e os
