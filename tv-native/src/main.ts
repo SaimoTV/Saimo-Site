@@ -139,6 +139,14 @@ class SaimoTVApp {
     iniciarTema();
     // Saimo Connect: o celular manda abrir o Saimo na TV e a TV se liga a ele.
     iniciarConnectTv();
+    // Liberar ou bloquear o adulto muda a lista de canais: o cache foi montado
+    // com o estado anterior (os canais restritos das listas ficavam de fora até
+    // reabrir o app). Recarrega e avisa Início e Ao vivo.
+    State.on('extras-unlocked', () => {
+      Api.fetchChannels(true)
+        .then((c) => { State.channels = c; State.emit('minhas-listas-mudou'); })
+        .catch(() => {});
+    });
     this.boot();
   }
 

@@ -170,6 +170,11 @@ classificação até 12 anos (sem classificação, escondido), nada adulto, sem 
 gerenciar perfis e abrir os Ajustes pedem um código de 4 dígitos (guardado como SHA-256). Controle
 parental visível no fim dos Ajustes, discreto: senha padrão 0000, trocável; no Kids nunca libera.
 
+TVs Samsung/LG (3.5.13): liberar ou bloquear o adulto recarrega os canais na hora (`extras-unlocked` em
+`tv-native/src/main.ts`); antes, os canais restritos das listas só apareciam ao reabrir o app. Na caixa de
+senha (`caixaDeCodigo`), os números do controle (0-9, que a Samsung registra para o app) são escritos no
+campo pelo próprio app, sem depender da TV.
+
 PIN do perfil e faixa etária (3.5.7): qualquer perfil, o principal também, pode ter um PIN opcional de 4
 dígitos (`codigo` = SHA-256 de `saimo-kids:<id>:<PIN>`, igual ao Kids); com PIN, entrar, editar e apagar o
 perfil pedem o PIN, e tirar o PIN é editar. O Kids escolhe a faixa etária `idadeMax` (Livre, 10, 12, 14 ou 16;

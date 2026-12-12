@@ -318,7 +318,23 @@ export function caixaDeCodigo(opts: {
       aviso.textContent = '';
       if (c.value.length === 4 && c === campos[campos.length - 1]) confirmar();
     });
-    c.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmar(); });
+    c.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { confirmar(); return; }
+      // Números do controle (0-9 e teclado numérico): na Samsung as teclas 0-9
+      // ficam registradas para o app (troca de canal) e o campo pode não receber
+      // o dígito. Escreve aqui mesmo, sem depender do comportamento da TV.
+      const k = e.keyCode;
+      const digito = k >= 48 && k <= 57 ? k - 48 : k >= 96 && k <= 105 ? k - 96 : -1;
+      if (digito < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (c.value.length >= 4) return;
+      c.value += String(digito);
+      c.dispatchEvent(new Event('input'));
+      // Campo cheio e ainda há outro (trocar senha): passa para o próximo.
+      const i = campos.indexOf(c);
+      if (c.value.length === 4 && i < campos.length - 1) SpatialNav.focus(campos[i + 1]);
+    });
   });
   caixa.querySelector('[data-acao="ok"]')!.addEventListener('click', confirmar);
   caixa.querySelector('[data-acao="cancelar"]')!.addEventListener('click', () => opts.aoCancelar());
