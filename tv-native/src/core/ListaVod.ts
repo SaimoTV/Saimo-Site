@@ -14,6 +14,7 @@
 
 import { ehRestrito } from '../../../src/utils/leitorM3u';
 import type { CanalLido } from '../../../src/utils/leitorM3u';
+import { classificarItem } from '../../../src/utils/classificarM3u';
 import { deLink, urlApi, urlEpisodio, urlFilme, verificarEntrada, type ContaXtream } from '../../../src/utils/xtream';
 import { State } from './State';
 import type { VODItem } from './Api';
@@ -146,6 +147,22 @@ export function ehVod(url: string): 'filme' | 'episodio' | null {
   return null;
 }
 
+/**
+ * Filme, episódio ou canal: primeiro pelo endereço no estilo Xtream e, se não
+ * for, pelo classificador do site (tvg-type, extensão do arquivo, nome e marca
+ * de episódio). Antes, lista .m3u comum com filmes em .mp4 ou com
+ * tvg-type="movie" ia inteira para os canais nas TVs.
+ */
+function tipoVod(c: CanalLido): { tipo: 'filme' | 'episodio'; s?: number; e?: number } | null {
+  const url = c.fontes[0]?.url || '';
+  const pelaUrl = ehVod(url);
+  if (pelaUrl) return { tipo: pelaUrl };
+  const cl = classificarItem(url, c.nome, c.grupo ?? '', '');
+  if (cl.tipo === 'canal') return null;
+  if (cl.tipo === 'episodio' && cl.marca) return { tipo: 'episodio', s: cl.marca.temporada, e: cl.marca.episodio };
+  return { tipo: cl.tipo };
+}
+
 /** Itens de filme/episódio de uma lista .m3u comum → acervo guardado. */
 function doM3u(itens: CanalLido[]): Guardado {
   const filmes: FilmeGuardado[] = [];
@@ -154,8 +171,9 @@ function doM3u(itens: CanalLido[]): Guardado {
   const cat = (g: string) => { if (!cats.includes(g)) cats.push(g); return g; };
   for (const c of itens) {
     const url = c.fontes[0]?.url || '';
-    const tipo = ehVod(url);
-    if (!tipo) continue;
+    const v = tipoVod(c);
+    if (!v) continue;
+    const tipo = v.tipo;
     const nome = c.nome.trim();
     if (tipo === 'filme') {
       const g = cat((c.grupo || 'Filmes').trim());
@@ -171,7 +189,7 @@ function doM3u(itens: CanalLido[]): Guardado {
       porSerie.set(serie.toLowerCase(), s);
     }
     const resto = m ? nome.slice(m.index + m[0].length).replace(/^[\s\-–:|]+/, '').trim() : '';
-    s.eps!.push({ s: m ? parseInt(m[1], 10) : 1, e: m ? parseInt(m[2], 10) : s.eps!.length + 1, t: resto, u: url });
+    s.eps!.push({ s: m ? parseInt(m[1], 10) : (v.s ?? 1), e: m ? parseInt(m[2], 10) : (v.e ?? s.eps!.length + 1), t: resto, u: url });
   }
   return { em: Date.now(), filmes, series: [...porSerie.values()], cats };
 }
@@ -186,7 +204,7 @@ export class ListaVod {
 
   /** Separa os itens de filme/série de uma lista .m3u comum e devolve só os canais ao vivo. */
   static separarDoM3u(id: string, lidos: CanalLido[]): { canais: CanalLido[]; filmes: number; series: number } {
-    const canais = lidos.filter((c) => !ehVod(c.fontes[0]?.url || ''));
+    const canais = lidos.filter((c) => !tipoVod(c));
     if (canais.length === lidos.length) {
       this.porLista.delete(id);
       void gravar(id, null);

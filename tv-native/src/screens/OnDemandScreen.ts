@@ -9,6 +9,8 @@ import { Storage } from '../core/Storage';
 import { nomeDoPais } from '../../../src/services/infoDosTitulos';
 import { Api, VODItem, DestaqueFila, Novelinha } from '../core/Api';
 import { ListaVod } from '../core/ListaVod';
+import { MinhasListas } from '../core/MinhasListas';
+import { Addons } from '../core/Addons';
 import { paradaDaNovelinha } from './NovelinhaScreen';
 import { HeroBanner } from '../components/HeroBanner';
 import { Rail, CardModel } from '../components/Rail';
@@ -46,6 +48,9 @@ interface Filtros {
   rotuloColecao: string;
   /** 0 todos, 1 só os já assistidos, 2 só os não assistidos. */
   vistos: 0 | 1 | 2;
+  /** Origem: '' (tudo), 'saimo', 'lista:<id>' ou 'addon:<id>' — o que a pessoa colocou. */
+  origem: string;
+  rotuloOrigem: string;
   ordem: Ordem;
 }
 
@@ -71,7 +76,7 @@ export class OnDemandScreen {
   private isLoaded = false;
   private filtrosBar: HTMLElement;
   private escolha = new Escolha();
-  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, ordem: 'destaques' };
+  private filtros: Filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, origem: '', rotuloOrigem: '', ordem: 'destaques' };
   private geracao = 0;
   /** Categoria escolhida na aba Minhas listas ('' = uma fileira por categoria). */
   private catLista = '';
@@ -125,7 +130,7 @@ export class OnDemandScreen {
 
   private filtrando(): boolean {
     const f = this.filtros;
-    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || !!f.colecao || f.vistos !== 0 || f.ordem !== 'destaques';
+    return !!f.genero || !!f.anos || f.idade !== null || f.nota > 0 || !!f.pais || !!f.colecao || f.vistos !== 0 || !!f.origem || f.ordem !== 'destaques';
   }
 
   private renderFiltros() {
@@ -137,12 +142,13 @@ export class OnDemandScreen {
       { id: 'idade', rotulo: `Idade: ${f.idade === null ? 'Todas' : f.idade === 0 ? 'Livre' : `até ${f.idade} anos`}`, ativo: f.idade !== null, abrir: () => this.escolherIdade() },
       { id: 'nota', rotulo: `Nota: ${f.nota ? `${f.nota} ou mais` : 'Qualquer'}`, ativo: f.nota > 0, abrir: () => this.escolherNota() },
       { id: 'pais', rotulo: `País: ${f.pais ? nomeDoPais(f.pais) : 'Todos'}`, ativo: !!f.pais, abrir: () => this.escolherPais() },
+      ...(this.opcoesDeOrigem().length ? [{ id: 'origem', rotulo: `Origem: ${f.rotuloOrigem || 'Tudo'}`, ativo: !!f.origem, abrir: () => this.escolherOrigem() }] : []),
       { id: 'vistos', rotulo: `Assistidos: ${['Todos', 'Só assistidos', 'Não assistidos'][f.vistos]}`, ativo: f.vistos !== 0, abrir: () => this.escolherVistos() },
       { id: 'ordem', rotulo: `Ordem: ${ORDENS.find((o) => o.id === f.ordem)!.rotulo}`, ativo: f.ordem !== 'destaques', abrir: () => this.escolherOrdem() },
     ];
     if (this.filtrando()) {
       botoes.push({ id: 'limpar', rotulo: 'Limpar filtros', ativo: false, abrir: () => {
-        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, ordem: 'destaques' };
+        this.filtros = { genero: '', anos: null, rotuloAnos: '', idade: null, nota: 0, pais: '', colecao: '', rotuloColecao: '', vistos: 0, origem: '', rotuloOrigem: '', ordem: 'destaques' };
         this.aplicarFiltros('limpar');
       } });
     }
@@ -250,6 +256,25 @@ export class OnDemandScreen {
     this.escolha.abrir('Coleção', opcoes);
   }
 
+  /** Saimo (se ligado), cada lista da pessoa com filmes/séries, cada addon ativo. */
+  private opcoesDeOrigem(): { id: string; nome: string }[] {
+    const listas = MinhasListas.listas().filter((l) => l.ativa && ((l.filmes ?? 0) + (l.series ?? 0)) > 0);
+    const addons = Addons.enabledList();
+    if (!listas.length && !addons.length) return [];
+    const out: { id: string; nome: string }[] = [];
+    if (Api.enderecoSaimo('filmes')) out.push({ id: 'saimo', nome: 'Saimo' });
+    for (const l of listas) out.push({ id: 'lista:' + l.id, nome: l.nome });
+    for (const a of addons) out.push({ id: 'addon:' + a.id, nome: a.manifest.name || a.id });
+    return out;
+  }
+
+  private escolherOrigem() {
+    this.abrirEscolha('Origem', 'origem', [{ id: '', nome: 'Tudo' }, ...this.opcoesDeOrigem()].map((o) => ({
+      rotulo: o.nome, marcada: this.filtros.origem === o.id,
+      aplicar: () => { this.filtros.origem = o.id; this.filtros.rotuloOrigem = o.id ? o.nome : ''; },
+    })));
+  }
+
   private escolherVistos() {
     this.abrirEscolha('Assistidos', 'vistos', ([[0, 'Todos'], [1, 'Só os que já assisti'], [2, 'Só os que não assisti']] as [0 | 1 | 2, string][]).map(([n, rotulo]) => ({
       rotulo, marcada: this.filtros.vistos === n, aplicar: () => { this.filtros.vistos = n; },
@@ -279,6 +304,15 @@ export class OnDemandScreen {
     const cat = this.currentFilter;
     let base = todos.length > 0 ? todos : Api.getDestaquesFlat();
     if (cat === 'listas') base = ListaVod.itens().filter((v) => Api.liberadoNoKids(v));
+    // Origem: só o acervo do Saimo, só uma lista da pessoa ou o catálogo de um addon.
+    if (f.origem === 'saimo') base = todos;
+    else if (f.origem.startsWith('lista:')) {
+      const id = f.origem.slice(6);
+      base = ListaVod.itens().filter((v) => v.lista?.id === id && Api.liberadoNoKids(v));
+    } else if (f.origem.startsWith('addon:')) {
+      base = await Addons.catalogoDe(f.origem.slice(6));
+      if (geracao !== this.geracao) return;
+    }
     else if (cat === 'filmes') base = base.filter((v) => !v.isSeries);
     else if (cat === 'series') base = base.filter((v) => v.isSeries);
     else if (CATEGORIA_DA_ABA[cat]) base = base.filter((v) => Api.temCategoria(v, CATEGORIA_DA_ABA[cat]!));
@@ -373,6 +407,8 @@ export class OnDemandScreen {
 
   enter() {
     this.element.classList.remove('hidden');
+    // A Origem depende das listas e addons de agora (podem ter mudado nos Ajustes).
+    this.renderFiltros();
     this.heroBanner.setDefault(
       'On Demand',
       'Filmes · Séries · Animes · Doramas · Novelas · Kids',

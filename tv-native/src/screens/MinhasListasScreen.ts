@@ -167,7 +167,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
       const linha = document.createElement('div');
       linha.className = 'tv-minha-lista';
       const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      linha.innerHTML = `<div class="t"><b>${esc(l.nome)}</b><span class="tv-minha-lista-link">${esc(l.link)}</span><span>${l.total} canais${l.filmes ? `  ·  ${l.filmes} filmes` : ''}${l.series ? `  ·  ${l.series} séries` : ''}  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
+      linha.innerHTML = `<div class="t"><b>${esc(l.nome)}</b><span class="tv-minha-lista-link">${esc(l.link)}</span><span>${l.total} ${l.total === 1 ? 'canal' : 'canais'}${l.filmes ? `  ·  ${l.filmes} ${l.filmes === 1 ? 'filme' : 'filmes'}` : ''}${l.series ? `  ·  ${l.series} ${l.series === 1 ? 'série' : 'séries'}` : ''}  ·  ${quando}${l.ativa ? '' : '  ·  desativada'}</span></div>`;
       const botao = (texto: string, f: () => void) => {
         const b = document.createElement('div');
         b.className = 'tv-btn nav-focusable';

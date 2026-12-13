@@ -280,6 +280,29 @@ export class Addons {
    * Monta fileiras de catálogos dos addons habilitados + Descoberta TMDB
    * para desbloquear Início e On Demand quando não há listas M3U/Saimo configuradas.
    */
+  /**
+   * Tudo que os catálogos de um addon mostram (filtro Origem = esse addon):
+   * filmes e séries, até 12 catálogos de 100 títulos, sem repetir.
+   */
+  static async catalogoDe(addonId: string): Promise<VODItem[]> {
+    const addon = this.enabledList().find((a) => a.id === addonId);
+    if (!addon) return [];
+    const catalogs = (addon.manifest.catalogs || []).filter((cat) => cat && cat.id
+      && (cat.type === 'movie' || cat.type === 'series')
+      && !(Array.isArray(cat.extra) && cat.extra.some((e) => e && e.isRequired))).slice(0, 12);
+    const listas = await Promise.all(catalogs.map((cat) =>
+      fetchAddonCatalog(addon, cat.type, cat.id).then((metas) => metas.slice(0, 100).map(metaPreviewToVodItem)).catch(() => [] as VODItem[])));
+    const vistos = new Set<string>();
+    const saida: VODItem[] = [];
+    for (const lista of listas) for (const v of lista) {
+      const k = `${v.isSeries ? 's' : 'f'}|${v.title.toLowerCase()}`;
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      saida.push(v);
+    }
+    return saida;
+  }
+
   static async discoverRails(): Promise<DestaqueFila[]> {
     const addons = this.enabledList();
     if (addons.length === 0) return [];

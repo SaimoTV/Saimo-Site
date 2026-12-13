@@ -238,3 +238,9 @@ estiver ligado), cada lista da pessoa com filmes/séries e cada addon ativo. Sai
 (`loadAddonCatalogItems` em `services/addons.ts`, até 12 catálogos × 100). Conferido com uma lista de
 teste de 4 filmes (só eles aparecem) e o Cinemeta (170 títulos, a ficha abre).
 
+**TVs Samsung/LG (3.5.13):** o painel de filtros do On Demand ganhou **Origem** (Saimo, cada lista, cada
+addon; `Addons.catalogoDe` traz o catálogo do addon). E listas .m3u comuns agora separam filmes e episódios
+também pelo classificador do site (`classificarItem`: tvg-type, extensão, nome, marca de episódio), não só
+pelo endereço no estilo Xtream: antes, filmes em .mp4 de uma lista comum iam todos para os canais nas TVs.
+Conferido no app de TV no navegador: lista de teste (1 canal + 4 filmes, só eles na Origem) e Cinemeta (170).
+
