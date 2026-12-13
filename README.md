@@ -228,3 +228,13 @@ Guia de programação nas TVs: no Ao vivo, o botão verde (ou GUIDE) abre o guia
 - `public/_routes.json` inclui `/api/versao` e `/api/atualizacoes`: sem a rota listada, a função não roda e o Pages devolve o index.html.
 
 Legenda nas TVs Samsung/LG (3.5.11): a caixa de fundo (translúcida ou preta) vai no texto da fala (`span` inline com `box-decoration-break: clone`), não no bloco da legenda: no bloco de 84% da largura ela aparecia mesmo sem fala e a legenda com fundo saía da área visível. O bloco tem `max-height: 40%` e `overflow: hidden`.
+
+## Filtro Origem (3.5.13)
+
+Na barra de filtros do On Demand (no alto e na grade), **Origem**: Tudo, Saimo (se o endereço de filmes
+estiver ligado), cada lista da pessoa com filmes/séries e cada addon ativo. Saimo e lista filtram pelo
+índice de origens montado ao ler o acervo (`origensDoTitulo` em `services/vodService.ts`, "saimo" ou
+"lista:<id>", também para os repetidos entre origens); addon põe na grade o catálogo dele
+(`loadAddonCatalogItems` em `services/addons.ts`, até 12 catálogos × 100). Conferido com uma lista de
+teste de 4 filmes (só eles aparecem) e o Cinemeta (170 títulos, a ficha abre).
+

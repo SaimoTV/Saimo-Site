@@ -345,6 +345,30 @@ export function metaPreviewToItemDestaque(meta: StremioMetaPreview, addonId?: st
   };
 }
 
+/**
+ * Tudo que os catálogos de um addon mostram (filtro Origem = esse addon):
+ * filmes, séries ou os dois, até 12 catálogos de 100 títulos, sem repetir.
+ */
+export async function loadAddonCatalogItems(addonId: string, tipo?: 'movie' | 'series'): Promise<AddonItemDestaque[]> {
+  const addon = getEnabledAddons().find((a) => a.id === addonId);
+  if (!addon || !addonSupportsResource(addon, 'catalog')) return [];
+  const catalogs = (addon.manifest.catalogs || []).filter((cat) => {
+    const obrigatorio = Array.isArray(cat.extra) && cat.extra.some((ex) => Boolean(ex && ex.isRequired));
+    return !obrigatorio && (!tipo || cat.type === tipo);
+  }).slice(0, 12);
+  const listas = await Promise.all(catalogs.map(async (cat) => {
+    const metas = await fetchAddonCatalog(addon, cat.type, cat.id).catch(() => []);
+    return metas.filter((m) => Boolean(m && m.name)).slice(0, 100).map((m) => metaPreviewToItemDestaque(m, addon.id));
+  }));
+  const vistos = new Set<string>();
+  return listas.flat().filter((i) => {
+    const k = `${i.tipo}|${i.titulo.toLowerCase()}|${i.ano}`;
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+}
+
 /** Carrega trilhos dos catálogos declarados pelos addons instalados (`resource: catalog`). */
 export async function loadAddonCatalogRails(
   maxCatalogs = 6,

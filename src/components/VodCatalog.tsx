@@ -25,7 +25,7 @@ import { createPortal } from 'react-dom';
 import type { Movie, MovieSource, SeriesEpisodeInfo } from '../types/movie';
 import { ehTv } from '../plataforma/tv';
 import { linkFilmes } from '../services/listas';
-import { assinaturaVodListas, temVodDeListas, useTemVodDeListas } from '../services/minhasListas';
+import { assinaturaVodListas, listas as minhasListas, temVodDeListas, useTemVodDeListas } from '../services/minhasListas';
 import {
   discoveryToItemDestaque,
   discoverTmdbPopular,
@@ -35,6 +35,7 @@ import {
   getEnabledAddons,
   hasEnabledStreamAddons,
   loadAddonCatalogRails,
+  loadAddonCatalogItems,
   metaPreviewToItemDestaque,
   resolveAddonStreamsForTitle,
   resolveImdbToTmdb,
@@ -49,6 +50,7 @@ import {
   LETRAS,
   buscar,
   todos as listarTudo,
+  origensDoTitulo,
   capaDaFicha,
   semAno,
   idDaFicha,
@@ -323,6 +325,9 @@ export function VodCatalog({
   // Coleção (colecoes.txt): Marvel, DC, Star Wars, Pixar, Netflix, temas...
   const [colecaoFiltro, setColecaoFiltro] = useState<string>('');
   const [colecoes, setColecoes] = useState<Colecoes | null>(null);
+  // Origem: '' (tudo), 'saimo', 'lista:<id>' ou 'addon:<id>' — o que a própria pessoa colocou.
+  const [origemFiltro, setOrigemFiltro] = useState<string>('');
+  const [itensDoAddon, setItensDoAddon] = useState<Item[]>([]);
   useEffect(() => { void colecoesDoAcervo().then((c) => setColecoes(c.filtros.length ? c : null)); }, []);
   // Muda quando um episódio é marcado ou concluído: refaz os ✓ da lista.
   const [versaoAssistidos, setVersaoAssistidos] = useState(0);
@@ -330,7 +335,7 @@ export function VodCatalog({
   const [ordemFiltro, setOrdemFiltro] = useState<'az' | 'novos' | 'populares' | 'melhores'>('az');
   const [detalhes, setDetalhes] = useState<Detalhes | null>(null);
   useEffect(() => { carregarDetalhes().then((m) => setDetalhes(m.size ? m : null)); }, []);
-  const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || colecaoFiltro || ordemFiltro !== 'az');
+  const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || colecaoFiltro || origemFiltro || ordemFiltro !== 'az');
   const [letraFiltro, setLetraFiltro] = useState<string>('A');
   const [termoBusca, setTermoBusca] = useState<string>('');
 
@@ -1609,12 +1614,17 @@ export function VodCatalog({
   // Ano, idade, nota e ordem sobre o que a seção (e o gênero) deixou.
   const itensFiltrados = useMemo(() => {
     if (!filtrosExtras) return itensGrade;
+    const ehAddon = origemFiltro.startsWith('addon:');
+    const baseDaGrade = ehAddon
+      ? itensDoAddon.filter((i) => secao === 'filmes' ? !i.serie : secao === 'series' ? i.serie : true)
+      : itensGrade;
     const faixa = faixasDeAno().find((f) => f.rotulo === anosFiltro)?.anos;
     const idadeMax = idadeFiltro === '' ? null : Number(idadeFiltro);
     const notaMin = Number(notaFiltro) || 0;
     const anoDe = (i: { titulo: string; serie: boolean; ano?: string }) =>
       detalheDe(detalhes, i.titulo, i.serie)?.ano || Number(i.ano) || Number((i.titulo.match(/\((\d{4})\)\s*$/) || [])[1]) || 0;
-    let lista = itensGrade.filter((i) => {
+    let lista = baseDaGrade.filter((i) => {
+      if (origemFiltro && !ehAddon && !origensDoTitulo(i.serie, i.titulo, i.ano || '').has(origemFiltro)) return false;
       const d = detalheDe(detalhes, i.titulo, i.serie);
       if (faixa) { const a = anoDe(i); if (a < faixa[0] || a > faixa[1]) return false; }
       if (idadeMax !== null && !(d && d.idade >= 0 && d.idade <= idadeMax)) return false;
@@ -1636,9 +1646,42 @@ export function VodCatalog({
     else if (ordemFiltro === 'populares') lista = [...lista].sort((a, b) => (detalheDe(detalhes, b.titulo, b.serie)?.popularidade || 0) - (detalheDe(detalhes, a.titulo, a.serie)?.popularidade || 0));
     else if (ordemFiltro === 'melhores') lista = [...lista].sort((a, b) => (detalheDe(detalhes, b.titulo, b.serie)?.nota || 0) - (detalheDe(detalhes, a.titulo, a.serie)?.nota || 0));
     return lista;
-  }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes]);
+  }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes, origemFiltro, itensDoAddon, secao]);
 
   const paisesDisponiveis = useMemo(() => paisesDoAcervo(detalhes), [detalhes]);
+
+  /** As origens: Saimo (se ligado), cada lista da pessoa com filmes/séries, cada addon ativo. */
+  const opcoesDeOrigem = (() => {
+    const comAcervo = minhasListas().filter((l) => l.ativa && ((l.filmes ?? 0) + (l.series ?? 0)) > 0);
+    const ativos = addons.filter((a) => a.enabled);
+    if (!comAcervo.length && !ativos.length) return [] as { id: string; nome: string }[];
+    const out: { id: string; nome: string }[] = [];
+    if (linkFilmes()) out.push({ id: 'saimo', nome: 'Saimo' });
+    comAcervo.forEach((l) => out.push({ id: 'lista:' + l.id, nome: l.nome }));
+    ativos.forEach((a) => out.push({ id: 'addon:' + a.id, nome: a.manifest.name || a.id }));
+    return out;
+  })();
+
+  const escolherOrigem = (id: string) => {
+    setOrigemFiltro(id);
+    setItensDoAddon([]);
+    if (!id.startsWith('addon:')) return;
+    const tipo = secao === 'filmes' ? 'movie' : secao === 'series' ? 'series' : undefined;
+    void loadAddonCatalogItems(id.slice(6), tipo).then((itens) => {
+      setItensDoAddon(itens.map((d) => ({
+        chave: `addon:${d.tipo}:${d.addonMetaId || d.titulo}`,
+        titulo: d.titulo,
+        rotulo: d.ano ? `${d.titulo} (${d.ano})` : d.titulo,
+        serie: d.tipo === 's',
+        letra: d.letra,
+        ano: d.ano,
+        capa: d.capa,
+        tmdbId: d.tmdbId,
+        imdbId: d.imdbId,
+        addonMetaId: d.addonMetaId,
+      })));
+    });
+  };
 
   /**
    * Os filtros do acervo (coleção, ano, idade, nota, país, ordem; no alto das
@@ -1679,6 +1722,15 @@ export function VodCatalog({
                         {colecoes.filtros.filter((f) => f.grupo === g).map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
                       </optgroup>
                     ))}
+                  </select>
+                </label>
+              )}
+              {opcoesDeOrigem.length > 0 && (
+                <label className={`vod-filtro${origemFiltro ? ' ativo' : ''}`}>
+                  <span>Origem</span>
+                  <select value={origemFiltro} onChange={(e) => mudar(() => escolherOrigem(e.target.value))}>
+                    <option value="">Tudo</option>
+                    {opcoesDeOrigem.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
                   </select>
                 </label>
               )}
@@ -1723,7 +1775,7 @@ export function VodCatalog({
                 </select>
               </label>
               {filtrosExtras && (
-                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrdemFiltro('az'); }}>
+                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrigemFiltro(''); setItensDoAddon([]); setOrdemFiltro('az'); }}>
                   Limpar filtros
                 </button>
               )}

@@ -499,6 +499,23 @@ async function buscarBruto(termo: string): Promise<Achado[]> {
  * sem escolher letra nenhuma. O endereço de cada título continua vindo da
  * letra dele, na hora em que for aberto.
  */
+/**
+ * De onde veio cada título (filtro Origem): "saimo" (acervo publicado) ou
+ * "lista:<id>" (acervo de uma lista da pessoa). Preenchido ao ler o acervo
+ * inteiro (`todos`), inclusive para os repetidos entre origens.
+ */
+const origensPorTitulo = new Map<string, Set<string>>();
+const chaveDeOrigem = (serie: boolean, titulo: string, ano: string) => `${serie ? 's' : 'f'}|${chaveDoNome(titulo)}|${ano}`;
+function anotarOrigem(serie: boolean, titulo: string, ano: string, origem: string) {
+  const k = chaveDeOrigem(serie, titulo, ano);
+  let s = origensPorTitulo.get(k);
+  if (!s) { s = new Set(); origensPorTitulo.set(k, s); }
+  s.add(origem);
+}
+export function origensDoTitulo(serie: boolean, titulo: string, ano = ''): Set<string> {
+  return origensPorTitulo.get(chaveDeOrigem(serie, titulo, ano)) ?? origensPorTitulo.get(chaveDeOrigem(serie, titulo, '')) ?? new Set();
+}
+
 async function todosBruto(serie: boolean): Promise<Achado[]> {
   sincronizar();
   const texto = indiceBusca ?? (await arquivo('busca.txt'));
@@ -514,6 +531,7 @@ async function todosBruto(serie: boolean): Promise<Achado[]> {
       if ((campos[1] === 's') !== serie) continue;
       const ano = campos[3] ?? '';
       vistos.add(`${chaveDoNome(campos[0])}|${ano}`);
+      anotarOrigem(serie, campos[0], ano, 'saimo');
       out.push({
         titulo: campos[0],
         serie,
@@ -524,10 +542,11 @@ async function todosBruto(serie: boolean): Promise<Achado[]> {
     }
   }
 
-  for (const { acervo } of await acervosDasListas()) {
+  for (const { lista, acervo } of await acervosDasListas()) {
     if (!serie) {
       for (const f of acervo.filmes) {
         const k = `${chaveDoNome(f.titulo)}|${f.ano}`;
+        anotarOrigem(false, f.titulo, f.ano, 'lista:' + lista.id);
         if (vistos.has(k)) continue;
         vistos.add(k);
         out.push({ titulo: f.titulo, serie: false, letra: f.letra, ano: f.ano, nomeCompleto: f.titulo });
@@ -535,6 +554,7 @@ async function todosBruto(serie: boolean): Promise<Achado[]> {
     } else {
       for (const s of acervo.series) {
         const k = `${chaveDoNome(s.titulo)}|${s.ano}`;
+        anotarOrigem(true, s.titulo, s.ano, 'lista:' + lista.id);
         if (vistos.has(k)) continue;
         vistos.add(k);
         out.push({
