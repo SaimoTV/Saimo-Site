@@ -1,4 +1,6 @@
 import { useRef, useEffect, useState, useCallback, useMemo, memo } from 'react';
+import { ehCanalDeAddon, resolverCanalDeAddon } from '../utils/addonCanais';
+import { getEnabledAddons } from '../services/addons';
 import { rota } from '../utils/rotas';
 import { useMediaSession } from '../hooks/useMediaSession';
 import Hls from 'hls.js';
@@ -197,13 +199,37 @@ export const VideoPlayer = memo(function VideoPlayer({
    * o site ler o catálogo com várias fontes, ainda chega só com `url` — daí a
    * lista de uma fonte só como piso.
    */
+  // Canal de addon: o vídeo é pedido ao addon só agora (o link vence rápido).
+  const [doAddon, setDoAddon] = useState<{ para: string; fontes: ChannelSource[] } | null>(null);
+  useEffect(() => {
+    if (!channel || !ehCanalDeAddon(channel.url)) return;
+    let vivo = true;
+    const para = channel.url;
+    void resolverCanalDeAddon(para, getEnabledAddons()).then((fs) => {
+      if (!vivo) return;
+      setDoAddon({
+        para,
+        fontes: fs.map((f) => ({
+          url: f.url,
+          name: f.titulo,
+          referer: f.headers?.Referer || f.headers?.referer,
+          userAgent: f.headers?.['User-Agent'] || f.headers?.['user-agent'],
+        })),
+      });
+    });
+    return () => { vivo = false; };
+  }, [channel]);
+
   const attempts = useMemo<Attempt[]>(() => {
     if (!channel) return [];
+    if (ehCanalDeAddon(channel.url)) {
+      return doAddon && doAddon.para === channel.url ? buildAttempts(doAddon.fontes) : [];
+    }
     const sources: ChannelSource[] = channel.sources?.length
       ? channel.sources
       : channel.url ? [{ url: channel.url }] : [];
     return buildAttempts(sources);
-  }, [channel]);
+  }, [channel, doAddon]);
 
   // Site: canal cujas fontes todas exigem Referer/User-Agent (ou CDN sem CORS de navegador)
   // só abre pelo proxy, que aqui fica desligado (custo). Ele não some da lista: avisa que abre no aplicativo.

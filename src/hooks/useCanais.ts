@@ -11,6 +11,8 @@ import { useListas } from '../services/listas';
 import { aoMudar as aoMudarMinhasListas, atualizarVencidas, canaisDasListas, chaveDoNome } from '../services/minhasListas';
 import { useAdultMode } from '../contexts/adultoContexto';
 import type { Channel } from '../types/channel';
+import { aoMudarAddons, getEnabledAddons } from '../services/addons';
+import { canaisDosAddons } from '../utils/addonCanais';
 
 const VAZIO: Channel[] = [];
 
@@ -33,6 +35,8 @@ export function useCanais(): Channel[] {
   const [personalizados, setPersonalizados] = useState<Channel[]>(locais);
   // Minhas listas (.m3u do usuário): lidas do aparelho; restritos só depois do desbloqueio.
   const [minhas, setMinhas] = useState<Channel[]>(VAZIO);
+  /** Canais dos addons de TV (catálogos que não são filme nem série), como o Fenix TV. */
+  const [doAddon, setDoAddon] = useState<Channel[]>(VAZIO);
 
   // O que está em estado só vale para o endereço com que foi lido.
   const doLink = remotos.link === link ? remotos.lista : null;
@@ -106,12 +110,42 @@ export function useCanais(): Channel[] {
     return () => { vivo = false; sair(); };
   }, [isAdultUnlocked, categoriasSaimo]);
 
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => {
+      void canaisDosAddons(getEnabledAddons()).then((l) => {
+        if (!vivo) return;
+        setDoAddon(l.length ? l.map((c) => ({
+          id: c.id,
+          name: c.nome,
+          url: c.url,
+          logo: c.logo || undefined,
+          category: c.grupo,
+          sources: [{ url: c.url, name: c.detalhe || undefined }],
+        })) : VAZIO);
+      });
+    };
+    ler();
+    const sair = aoMudarAddons(ler);
+    return () => { vivo = false; sair(); };
+  }, []);
+
   const canais = useMemo(() => {
     const base = doLink ?? VAZIO;
     const comRestritos = isAdultUnlocked && restritosDoLink.length ? [...base, ...restritosDoLink] : base;
     const comPersonalizados = personalizados.length ? [...comRestritos, ...personalizados] : comRestritos;
-    return minhas.length ? [...comPersonalizados, ...minhas] : comPersonalizados;
-  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas]);
+    const comMinhas = minhas.length ? [...comPersonalizados, ...minhas] : comPersonalizados;
+    if (!doAddon.length) return comMinhas;
+    // Nome repetido ganha o nome do addon, para o canal certo tocar.
+    const usados = new Set(comMinhas.map((c) => c.name));
+    const extras = doAddon.map((c) => {
+      let nome = c.name;
+      if (usados.has(nome)) nome = `${c.name} (${c.category})`;
+      usados.add(nome);
+      return nome === c.name ? c : { ...c, name: nome };
+    });
+    return [...comMinhas, ...extras];
+  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, doAddon]);
 
   /*
    * O guia procura a programação pelo nome do canal, então só pode começar

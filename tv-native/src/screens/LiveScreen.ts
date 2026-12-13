@@ -6,6 +6,8 @@
  */
 
 import { State } from '../core/State';
+import { ehCanalDeAddon, resolverCanalDeAddon } from '../../../src/utils/addonCanais';
+import { Addons } from '../core/Addons';
 import { Channel, Api } from '../core/Api';
 import { Storage } from '../core/Storage';
 import { TVPlayerInstance } from '../player/TVPlayer';
@@ -310,11 +312,20 @@ export class LiveScreen {
     this.vigiar(channel, idx);
 
     try {
+      let alvo: { url: string; referer?: string; userAgent?: string } = variant;
+      // Canal de addon: o vídeo é pedido ao addon agora (o link vence rápido).
+      if (ehCanalDeAddon(variant.url)) {
+        const fontes = await resolverCanalDeAddon(variant.url, Addons.enabledList());
+        if (seq !== this.tuneSeq) return;
+        if (!fontes.length) throw new Error('addon sem vídeo para este canal agora');
+        const h = fontes[0].headers || {};
+        alvo = { url: fontes[0].url, referer: h.Referer || h.referer, userAgent: h['User-Agent'] || h['user-agent'] };
+      }
       await this.player.play({
-        url: variant.url,
+        url: alvo.url,
         title: channel.name,
-        referer: variant.referer,
-        userAgent: variant.userAgent,
+        referer: alvo.referer,
+        userAgent: alvo.userAgent,
         clearKey: variant.clearKey,
         isLive: true,
       });

@@ -1,4 +1,5 @@
 import { ehKids, idadeMaximaKids } from '../../../src/perfis/kids';
+import { canaisDosAddons } from '../../../src/utils/addonCanais';
 /**
  * Conector de Dados e Parsers de Alto Desempenho.
  * Lê catalogo.txt, fichas.txt, destaques.txt, indice.txt, fatias por letra, EPG e eventos esportivos.
@@ -213,6 +214,17 @@ export class Api {
     return [];
   }
 
+  /** Canais dos addons de TV (catálogos que não são filme nem série), como o Fenix TV. */
+  private static async canaisDeAddon(usados: Set<string>): Promise<Channel[]> {
+    const lista = await canaisDosAddons(Addons.enabledList()).catch(() => []);
+    return lista.map((c) => {
+      let nome = c.nome;
+      if (usados.has(nome)) nome = `${c.nome} (${c.grupo})`;
+      usados.add(nome);
+      return { id: c.id, number: 0, name: nome, category: c.grupo, logo: c.logo, variants: [{ url: c.url }] } as Channel;
+    });
+  }
+
   static async fetchChannels(forceRefresh = false): Promise<Channel[]> {
     const netFresh = this.channelsFetchedAt > 0 && Date.now() - this.channelsFetchedAt < 5 * 60 * 1000;
     if (!forceRefresh && netFresh && this.channelsCache.length > 0) {
@@ -228,8 +240,9 @@ export class Api {
     // Sem endereço do Saimo: os canais são só os das listas da própria pessoa.
     if (!this.enderecoSaimo('canais')) {
       const minhas = await MinhasListas.canais().catch(() => []);
-      minhas.forEach((c, i) => { c.number = i + 1; });
-      this.channelsCache = this.soOQueATvAbre(minhas);
+      const todos = minhas.concat(await this.canaisDeAddon(new Set(minhas.map((c) => c.name))));
+      todos.forEach((c, i) => { c.number = i + 1; });
+      this.channelsCache = this.soOQueATvAbre(todos);
       this.channelsFetchedAt = Date.now();
       return this.channelsCache;
     }
@@ -243,9 +256,11 @@ export class Api {
       if (parsed.length > 0) {
         Storage.setCachedChannels(parsed);
         const minhas = await MinhasListas.canais().catch(() => []);
+        const juntos = parsed.concat(minhas);
+        const extras = await this.canaisDeAddon(new Set(juntos.map((c) => c.name)));
         let n = parsed.length;
-        minhas.forEach((c) => { c.number = ++n; });
-        this.channelsCache = this.soOQueATvAbre(parsed.concat(minhas));
+        minhas.concat(extras).forEach((c) => { c.number = ++n; });
+        this.channelsCache = this.soOQueATvAbre(juntos.concat(extras));
         this.channelsFetchedAt = Date.now();
       }
       return this.channelsCache;
