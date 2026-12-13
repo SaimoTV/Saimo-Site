@@ -33,6 +33,9 @@ interface App {
   emBreve?: boolean;
 }
 
+/** Versão da comunidade para TVs LG com webOS 3.x (Chromium 38), num release fixo (não é o "latest"). */
+const LG_ANTIGA = 'https://github.com/SaimoTV/saimo-downloads/releases/download/lg-webos3/SaimoTV-LG-webOS3.ipk';
+
 const APPS: App[] = [
   {
     id: 'ios',
@@ -411,6 +414,19 @@ export function AppDownload() {
             <p className="download-short">
               Ou, no Downloader, digite o código: <code>{CODIGO_DOWNLOADER}</code>
             </p>
+          )}
+          {app.id === 'lg' && (
+            <>
+              <p className="download-short">
+                TV LG antiga (webOS 3, de 2016 a 2019)? Baixe a versão adaptada pela comunidade:{' '}
+                <a href={LG_ANTIGA} rel="noopener" data-focusable="true" data-focus-key="download-lg-antiga">
+                  Saimo TV para LG antiga (webOS 3)
+                </a>
+              </p>
+              <p className="download-meta">
+                Saimo TV 3.5.11, testada numa LG UJ6300 (webOS 3.5). Instala do mesmo jeito (passos abaixo), fica ao lado do app normal e não recebe atualizações.
+              </p>
+            </>
           )}
           {app.id === 'roku' && (
             <p className="download-short">
