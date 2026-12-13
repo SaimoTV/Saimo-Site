@@ -28,6 +28,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
   private isPrepared = false;
   /** Posição pedida (s) antes de o AVPlay terminar de preparar: entra assim que ele estiver pronto. */
   private pendingSeek: number | null = null;
+  /** Velocidade escolhida: o AVPlay ignora o playbackRate do <video> (vídeo em plano de hardware). */
+  private velocidade = 1;
 
   constructor(videoElement: HTMLVideoElement, events: PlayerEvents) {
     this.video = videoElement;
@@ -107,6 +109,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
     this.setMseActive(true);
     try {
       await this.ensureHlsPlayer().play(source);
+      if (gen === this.playGen) this.video.playbackRate = this.velocidade;
       if (this.pendingSeek !== null && gen === this.playGen) { this.fallbackHls?.seek(this.pendingSeek); }
       this.pendingSeek = null;
     } catch (e: any) {
@@ -230,6 +233,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
           try {
             this.currentDuration = (this.avplay.getDuration() || 0) / 1000;
           } catch {}
+          if (this.velocidade !== 1) this.aplicarVelocidadeAvplay(this.velocidade);
           this.extractTracks();
         },
         (err: any) => {
@@ -303,6 +307,32 @@ export class TizenAVPlayer implements TVPlayerInstance {
     } catch (e) {}
   }
 
+  private aplicarVelocidadeAvplay(v: number): boolean {
+    try {
+      this.avplay.setSpeed(v);
+      return true;
+    } catch (e) {
+      console.warn('[TizenAVPlayer] setSpeed recusado:', v, e);
+      return false;
+    }
+  }
+
+  setVelocidade(v: number): boolean {
+    if (this.backend === 'hls') {
+      this.video.playbackRate = v;
+      this.velocidade = v;
+      return true;
+    }
+    if (this.backend === 'avplay' && this.isPrepared) {
+      if (!this.aplicarVelocidadeAvplay(v)) return false;
+      this.velocidade = v;
+      return true;
+    }
+    // Ainda preparando: entra quando o AVPlay estiver pronto.
+    this.velocidade = v;
+    return true;
+  }
+
   seek(seconds: number) {
     if (this.backend === 'hls') { this.fallbackHls?.seek(seconds); return; }
     if (this.backend === 'avplay' && !this.isPrepared) { this.pendingSeek = seconds; return; }
@@ -313,6 +343,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   stop() {
     this.playGen++;
+    this.velocidade = 1;
     this.currentSource = null;
     this.backend = 'none';
     this.setMseActive(false);

@@ -44,6 +44,8 @@ export interface TVPlayerInstance {
   getCurrentTime(): number;
   setAudioTrack(index: number): void;
   setSubtitleTrack(index: number): void;
+  /** Velocidade (1 = normal). Devolve false se o player desta TV não aceitou. */
+  setVelocidade?(v: number): boolean;
   /** Na Samsung o vídeo é um plano de hardware: a janela vai por aqui. */
   setRect?(x: number, y: number, w: number, h: number): void;
 }

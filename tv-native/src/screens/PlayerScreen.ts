@@ -237,6 +237,7 @@ export class PlayerScreen {
     this.osd.setInfo(title, `Fonte ${State.currentVariantIndex + 1} de ${Math.max(1, this.activeSources.length)}`);
     SpatialNav.limpar();
     this.velocidade = 1;
+    this.player.setVelocidade?.(1);
     this.osd.setPlaying(true);
     this.osd.setSerie(Boolean(vod.isSeries));
     aplicarModoTela(document.getElementById('tv-video') as HTMLVideoElement | null);
@@ -572,15 +573,23 @@ export class PlayerScreen {
     })));
   }
 
-  selectVelocidade() {
+  selectVelocidade(recusada?: number) {
     const opcoes = [0.5, 0.75, 1, 1.25, 1.5, 2];
-    this.subtitleModal.abrir('Velocidade', opcoes.map((v) => ({
-      rotulo: v === 1 ? 'Normal (1×)' : `${v}×`,
+    const nome = (v: number) => (v === 1 ? 'Normal (1×)' : `${String(v).replace('.', ',')}×`);
+    // Samsung: o vídeo roda no AVPlay e só ele muda a velocidade (o <video> é só a janela).
+    const titulo = recusada ? `Velocidade · ${nome(recusada)} não funciona neste vídeo nesta TV` : 'Velocidade';
+    this.subtitleModal.abrir(titulo, opcoes.map((v) => ({
+      rotulo: nome(v),
       marcada: v === this.velocidade,
       aoEscolher: () => {
-        this.velocidade = v;
         const el = document.getElementById('tv-video') as HTMLVideoElement | null;
-        if (el) el.playbackRate = v;
+        const ok = this.player.setVelocidade ? this.player.setVelocidade(v) : true;
+        if (!this.player.setVelocidade && el) el.playbackRate = v;
+        if (!ok) {
+          setTimeout(() => this.selectVelocidade(v), 0);
+          return;
+        }
+        this.velocidade = v;
       },
     })));
   }
