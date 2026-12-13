@@ -417,14 +417,23 @@ export function AppDownload() {
           )}
           {app.id === 'lg' && (
             <>
-              <p className="download-short">
-                TV LG antiga (webOS 3, de 2016 a 2019)? Baixe a versão adaptada pela comunidade:{' '}
-                <a href={LG_ANTIGA} rel="noopener" data-focusable="true" data-focus-key="download-lg-antiga">
-                  Saimo TV para LG antiga (webOS 3)
-                </a>
-              </p>
+              <p className="download-short">TV LG antiga (webOS 3, de 2016 a 2019)? Use a versão feita pela comunidade:</p>
+              <a
+                className="download-button"
+                href={LG_ANTIGA}
+                rel="noopener"
+                data-focusable="true"
+                data-focus-key="download-lg-antiga"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Baixar para LG antiga (webOS 3)</span>
+              </a>
               <p className="download-meta">
-                Saimo TV 3.5.11, testada numa LG UJ6300 (webOS 3.5). Instala do mesmo jeito (passos abaixo), fica ao lado do app normal e não recebe atualizações.
+                Versão 3.5.11 da comunidade · 1,7 MB · testada numa LG UJ6300 (webOS 3.5). Instala do mesmo jeito (passos abaixo), fica ao lado do app normal e não recebe atualizações.
               </p>
             </>
           )}
