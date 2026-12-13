@@ -420,7 +420,7 @@ function AjustesConteudo() {
                 <section className="ajustes-bloco">
                   <h2>Mais</h2>
                   <div className="ajustes-botoes">
-                    <button className="ajustes-botao" onClick={() => navigate('/app')}>Baixar o app (TV Box, Roku, Smart TVs, celular, PC/Mac)</button>
+                    <button className="ajustes-botao" onClick={() => navigate('/app')}>Baixar o app (TV Box / Android TV, Roku, Smart TVs, celular, PC/Mac)</button>
                     <button className="ajustes-botao" onClick={() => navigate('/novidades')}>Novidades</button>
                     <button type="button" className="ajustes-botao destaque" onClick={abrirModalDoacao}>Apoiar o projeto ❤️</button>
                     <a

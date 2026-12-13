@@ -225,7 +225,7 @@ export const AppHeader = memo(function AppHeader({
           <button
             className="header-download-btn"
             onClick={() => handleNavigation('/app')}
-            title="Baixar o app para TV Box, celular ou Mac"
+            title="Baixar o app para TV Box / Android TV, celular ou Mac"
             data-focusable="true"
             data-focus-key="header-download"
           >

@@ -48,12 +48,12 @@ const APPS: App[] = [
   },
   {
     id: 'tvbox',
-    aba: 'TV Box',
-    titulo: 'Saimo TV para TV Box',
+    aba: 'TV Box / Android TV',
+    titulo: 'Saimo TV para TV Box / Android TV',
     subtitulo: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android',
     arquivo: 'SaimoTV.apk',
     atalho: '/tvbox',
-    botao: 'Baixar para TV Box',
+    botao: 'Baixar para TV Box / Android TV',
     requisitos: ['Android 6.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
     passos: [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },

@@ -938,7 +938,7 @@ interface AppDetalhe {
 
 const APPS: AppDetalhe[] = [
   {
-    id: 'tvbox', nome: 'TV Box e Android TV', icone: 'box',
+    id: 'tvbox', nome: 'TV Box / Android TV', icone: 'box',
     requisitos: 'Android 6 ou mais novo · Fire TV, Mi Box, Chromecast com Google TV, TV Box, óculos VR',
     resumo: 'O app mais completo, feito do zero para o controle remoto e para aparelhos de pouca memória.',
     destaques: [
@@ -1197,7 +1197,7 @@ function Leve() {
 
 interface Aparelho { id: string; nome: string; icone: string; detalhe: string; estado: 'disponivel' | 'embreve'; para: string }
 const APARELHOS: Aparelho[] = [
-  { id: 'tvbox', nome: 'TV Box e Android TV', icone: 'box', detalhe: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android. Feito para o controle remoto, com multi tela, busca por voz e leve até em aparelho de 1 GB.', estado: 'disponivel', para: '/app' },
+  { id: 'tvbox', nome: 'TV Box / Android TV', icone: 'box', detalhe: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android. Feito para o controle remoto, com multi tela, busca por voz e leve até em aparelho de 1 GB.', estado: 'disponivel', para: '/app' },
   { id: 'samsung', nome: 'Samsung e LG', icone: 'tv', detalhe: 'Smart TVs Samsung (Tizen) e LG (webOS), com navegação pelo controle, multi tela e a mesma tela inicial.', estado: 'disponivel', para: '/app' },
   { id: 'roku', nome: 'Roku', icone: 'tv', detalhe: 'Canal nativo para TVs e aparelhos Roku, leve e com suporte total ao controle.', estado: 'disponivel', para: '/app' },
   { id: 'cell', nome: 'Android (celular e tablet)', icone: 'phone', detalhe: 'No bolso: as suas listas, downloads para ver sem internet, janelinha, Chromecast, e o controle remoto e o fone da sua TV.', estado: 'disponivel', para: '/app' },
@@ -1381,7 +1381,7 @@ function Privacidade() {
 
 function Baixar() {
   const itens = useMemo(() => [
-    { nome: 'TV Box', ic: 'box' }, { nome: 'Samsung', ic: 'tv' }, { nome: 'LG', ic: 'tv' }, { nome: 'Roku', ic: 'tv' },
+    { nome: 'TV Box / Android TV', ic: 'box' }, { nome: 'Samsung', ic: 'tv' }, { nome: 'LG', ic: 'tv' }, { nome: 'Roku', ic: 'tv' },
     { nome: 'Android', ic: 'phone' }, { nome: 'Mac', ic: 'laptop' }, { nome: 'Windows', ic: 'laptop' }, { nome: 'Linux', ic: 'laptop' },
   ], []);
   return (

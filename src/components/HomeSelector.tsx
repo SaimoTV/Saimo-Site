@@ -97,7 +97,7 @@ export function HomeSelector({ onSelect }: HomeSelectorProps) {
             <line x1="12" y1="15" x2="12" y2="3" />
           </svg>
           <span>Baixar app</span>
-          <small>TV Box · Celular · Mac</small>
+          <small>TV Box / Android TV · Celular · Mac</small>
         </button>
       </header>
 

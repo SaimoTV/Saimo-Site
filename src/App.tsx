@@ -640,11 +640,11 @@ function ehTelaDoApp(caminho: string): boolean {
 
 // Layout principal que gerencia scroll e título/canonical de SEO por rota
 const TITULOS_POR_ROTA: Record<string, string> = {
-  '/': 'Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku',
+  '/': 'Saimo TV — Player para Navegador, TV Box / Android TV, Celular, PC e Roku',
   '/home': 'Início · Saimo TV',
   '/tv': 'TV ao Vivo · Saimo TV',
   '/movies': 'Filmes, Séries, Animes e Doramas · Saimo TV',
-  '/app': 'Baixar Aplicativo Saimo TV (TV Box, Android, Windows, Mac, Linux e Roku)',
+  '/app': 'Baixar Aplicativo Saimo TV (TV Box / Android TV, Android, Windows, Mac, Linux e Roku)',
   '/radios': 'Rádios ao Vivo · Saimo TV',
   '/eventos': 'Jogos e Eventos ao Vivo · Saimo TV',
   '/busca': 'Buscar Canais, Filmes e Séries · Saimo TV',
