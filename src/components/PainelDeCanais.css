@@ -633,3 +633,16 @@
   letter-spacing: 0.4px;
 }
 
+
+/* Seletor "Lista: Todas": a primeira pílula da fileira. */
+.painel-lista-select {
+  flex-shrink: 0;
+  max-width: 190px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.painel-lista-select option {
+  background: #16161c;
+  color: #ffffff;
+}

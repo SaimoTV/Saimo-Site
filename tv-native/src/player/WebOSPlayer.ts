@@ -4,6 +4,7 @@
  * sem bloqueios de CORS por rodar em app empacotado.
  */
 
+import type { Json } from '../core/json';
 import Hls from 'hls.js';
 import {
   TVPlayerInstance, PlaybackSource, PlayerEvents, AudioTrack, SubtitleTrack,
@@ -110,7 +111,7 @@ export class WebOSPlayer implements TVPlayerInstance {
     hls.attachMedia(this.video);
     hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
       if (gen !== this.playGen) return;
-      this.video.play().catch((e: any) => {
+      this.video.play().catch((e: Error) => {
         if (gen !== this.playGen || e?.name === 'AbortError') return;
         this.events.onError?.(e?.message || 'Falha ao reproduzir HLS');
       });
@@ -163,7 +164,8 @@ export class WebOSPlayer implements TVPlayerInstance {
 
     try {
       await this.video.play();
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       if (gen !== this.playGen || this.hls || e?.name === 'AbortError') return;
       console.warn('[WebOSPlayer] Erro ao iniciar vídeo no webOS:', e);
       this.handleNativeFailure(gen, e?.message || 'Falha ao reproduzir');
@@ -174,7 +176,7 @@ export class WebOSPlayer implements TVPlayerInstance {
     if (this.hls) {
       try {
         this.hls.destroy();
-      } catch {}
+      } catch { /* melhor esforço: segue sem */ }
       this.hls = null;
     }
   }
@@ -202,7 +204,7 @@ export class WebOSPlayer implements TVPlayerInstance {
     const subs: SubtitleTrack[] = [];
 
     // webOS AudioTracks
-    const anyVideo = this.video as any;
+    const anyVideo = this.video as Json;
     if (anyVideo.audioTracks) {
       for (let i = 0; i < anyVideo.audioTracks.length; i++) {
         const t = anyVideo.audioTracks[i];
@@ -266,7 +268,7 @@ export class WebOSPlayer implements TVPlayerInstance {
   }
 
   setAudioTrack(index: number) {
-    const anyVideo = this.video as any;
+    const anyVideo = this.video as Json;
     if (anyVideo.audioTracks) {
       for (let i = 0; i < anyVideo.audioTracks.length; i++) {
         anyVideo.audioTracks[i].enabled = i === index;

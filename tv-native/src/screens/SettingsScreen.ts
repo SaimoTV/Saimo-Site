@@ -9,7 +9,7 @@ declare const __VERSAO_APP__: string;
  */
 
 import { State } from '../core/State';
-import { Storage, TVPreferences } from '../core/Storage';
+import { Storage } from '../core/Storage';
 import { Addons } from '../core/Addons';
 import { Platform } from '../core/Platform';
 import { SpatialNav } from '../core/SpatialNav';

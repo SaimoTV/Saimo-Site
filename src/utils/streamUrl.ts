@@ -76,7 +76,7 @@ export function proxyBase(): string {
 
 const PROXY_PRINCIPAL = 'https://saimo-tv.pages.dev';
 const PROXY_RESERVA = 'https://saimo-tv2.pages.dev';
-let proxyPrincipalCaido = false;
+const proxyPrincipalCaido = false;
 
 /**
  * Confere se o proxy principal está de pé. Sem o parâmetro `url` um proxy vivo responde 400 em

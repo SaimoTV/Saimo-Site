@@ -9,9 +9,10 @@
  *   favorito entrou (`favEm`, `canalEm`).
  * - Minhas listas (`saimo-minhas-removidas`, do aparelho): `rem` ({link, em}) e `em` por link.
  */
+import type { Json } from '../types/json';
 import { gravarNoPerfil, lerDoPerfil } from '../perfis/perfis';
 
-export type Obj = Record<string, any>;
+export type Obj = Record<string, Json>;
 
 export interface Registro {
   prog: Obj[];

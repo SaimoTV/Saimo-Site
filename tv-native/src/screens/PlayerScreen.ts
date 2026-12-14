@@ -83,9 +83,9 @@ export class PlayerScreen {
   private isPlaying = false;
   private duration = 0;
   private currentTime = 0;
-  private saveProgressTimer: any = null;
+  private saveProgressTimer: ReturnType<typeof setTimeout> | undefined;
   private nextEpisodeOverlay: HTMLElement;
-  private countdownTimer: any = null;
+  private countdownTimer: ReturnType<typeof setTimeout> | undefined;
 
   private activeSources: string[] = [];
   private activeSourceOptions: Array<TvAddonStreamOption | null> = [];
@@ -95,7 +95,7 @@ export class PlayerScreen {
   private externalSubtitles: { url: string; lang: string; label: string }[] = [];
   private currentExtSubIndex = -1;
   private currentSubCues: SubCue[] = [];
-  private subTimer: any = null;
+  private subTimer: ReturnType<typeof setTimeout> | undefined;
   private subOverlayEl: HTMLElement;
   /** O texto da fala: o fundo (caixa) vai nele, abraçando só as letras. */
   private subTextoEl: HTMLElement;
@@ -257,7 +257,7 @@ export class PlayerScreen {
       this.preferredBingeGroup = chosenOpt.bingeGroup;
     }
 
-    let streamUrl: string | null = null;
+    let streamUrl: string | null;
     if (isTvDebridPendingUrl(pedida)) {
       this.osd.setInfo(title, 'Resolvendo torrent no Debrid...');
       try {
@@ -267,7 +267,8 @@ export class PlayerScreen {
           chosenOpt.url = streamUrl;
           chosenOpt.debridResolved = true;
         }
-      } catch (debErr: any) {
+      } catch (falha) {
+        const debErr = falha as Error;
         console.warn('[PlayerScreen] Erro Debrid:', debErr);
         this.osd.setInfo(title, debErr?.message || 'Não foi possível resolver torrent no Debrid.');
         this.failoverNextSource();
@@ -372,7 +373,7 @@ export class PlayerScreen {
 
   private clearExternalSubtitles() {
     clearInterval(this.subTimer);
-    this.subTimer = null;
+    this.subTimer = undefined;
     this.currentSubCues = [];
     this.currentExtSubIndex = -1;
     this.subTextoEl.textContent = '';
@@ -719,7 +720,7 @@ export class PlayerScreen {
 
   private hideNextEpisodePrompt() {
     clearInterval(this.countdownTimer);
-    this.countdownTimer = null;
+    this.countdownTimer = undefined;
     this.nextEpisodeOverlay.classList.add('hidden');
     SpatialNav.setTrap(null);
   }

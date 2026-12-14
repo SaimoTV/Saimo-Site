@@ -3,6 +3,7 @@
  * Orquestra o ciclo de vida, roteador de telas, controle remoto e aceleração de vídeo.
  */
 
+import type { Json } from './core/json';
 import { verificarNovosEpisodios } from './core/NovosEpisodios';
 import { vigiarVersaoNova } from './core/VersaoNova';
 import { LOJA } from './loja';
@@ -57,7 +58,7 @@ class SaimoTVApp {
   private menuGlobal: MenuGlobal;
   private screensContainer: HTMLElement;
 
-  private screens: Map<ScreenType, any> = new Map();
+  private screens: Map<ScreenType, Json> = new Map();
   private lastBackPress = 0;
 
   constructor() {
@@ -247,14 +248,15 @@ class SaimoTVApp {
 }
 
 function iniciarApp() {
-  if ((window as any).__saimoTVIniciado) return;
-  (window as any).__saimoTVIniciado = true;
+  if (window.__saimoTVIniciado) return;
+  window.__saimoTVIniciado = true;
   if (Platform.isWebOS) {
     document.documentElement.classList.add('webos');
   }
   try {
     new SaimoTVApp();
-  } catch (err: any) {
+  } catch (falha) {
+    const err = falha as Error;
     console.error('[SaimoTV] Falha fatal ao iniciar:', err);
     const root = document.getElementById('app') || document.body;
     const aviso = document.createElement('div');

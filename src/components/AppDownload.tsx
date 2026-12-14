@@ -306,6 +306,7 @@ export function AppDownload() {
 
   useEffect(() => {
     let vivo = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- volta a carregar em "tentar de novo"
     setEstado('carregando');
     buscarVersao().then(v => {
       if (!vivo) return;

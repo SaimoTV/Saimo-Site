@@ -12,7 +12,7 @@ import { SpatialNav } from '../core/SpatialNav';
 const CHAVE = 'saimo-boas-vindas-feito';
 
 function jaEscolheu(): boolean {
-  try { return localStorage.getItem(CHAVE) === '1'; } catch (e) { return false; }
+  try { return localStorage.getItem(CHAVE) === '1'; } catch { return false; }
 }
 
 export function mostrarBoasVindas(aoTerminar: () => void): void {
@@ -41,7 +41,7 @@ export function mostrarBoasVindas(aoTerminar: () => void): void {
         <div class="tv-btn nav-focusable" data-nav="true" data-acao="sem">Entrar sem login</div>
       </div>`;
     fundo.querySelector('[data-acao="sem"]')!.addEventListener('click', () => {
-      try { localStorage.setItem(CHAVE, '1'); } catch (e) { /* vale só nesta visita */ }
+      try { localStorage.setItem(CHAVE, '1'); } catch { /* vale só nesta visita */ }
       terminar();
     });
     // O QR já aparece aqui; "E-mail e senha" troca o QR pelo formulário e "Voltar ao QR code" volta.

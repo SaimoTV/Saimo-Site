@@ -1,3 +1,4 @@
+import type { Json } from './json';
 import { ehKids, idadeMaximaKids } from '../../../src/perfis/kids';
 import { canaisDosAddons } from '../../../src/utils/addonCanais';
 /**
@@ -392,7 +393,7 @@ export class Api {
   /** Itens <li>: cabeçalho do dia e programas; o fim de um é o início do seguinte. Hora de Brasília. */
   private static lerMeuGuia(html: string): EpgProgram[] {
     const hoje = new Date(Date.now() - 3 * 3600 * 1000);
-    let ano = hoje.getUTCFullYear();
+    const ano = hoje.getUTCFullYear();
     let mes = hoje.getUTCMonth() + 1;
     let dia = hoje.getUTCDate();
     const lista: { title: string; start: number }[] = [];
@@ -476,7 +477,7 @@ export class Api {
       }
       this.basesCache = bases;
       return bases;
-    } catch (e) {
+    } catch {
       return [];
     }
   }
@@ -880,7 +881,7 @@ export class Api {
         this.vodFetchedAt = Date.now();
       }
       return this.vodCache;
-    } catch (e) {
+    } catch {
       return this.vodCache;
     }
   }
@@ -1036,9 +1037,9 @@ export class Api {
         }
       }
 
-      const seasonsResult: any[] = [];
+      const seasonsResult: Json[] = [];
       seasonsMap.forEach((epsMap, seasonNum) => {
-        const episodesList: any[] = [];
+        const episodesList: Json[] = [];
         epsMap.forEach((epData, epNum) => {
           episodesList.push({
             episodeNumber: epNum,
@@ -1138,7 +1139,7 @@ export class Api {
       }
 
       if (data.genres && Array.isArray(data.genres)) {
-        item.genres = data.genres.map((g: any) => g.name);
+        item.genres = data.genres.map((g: Json) => g.name);
       }
 
       // Dados extras para a ficha: duração, país, direção, classificação...
@@ -1155,16 +1156,16 @@ export class Api {
         try {
           if (item.isSeries) {
             const l = data.content_ratings?.results || [];
-            return (l.find((r: any) => r.iso_3166_1 === 'BR') || {}).rating || '';
+            return (l.find((r: Json) => r.iso_3166_1 === 'BR') || {}).rating || '';
           }
           const l = data.release_dates?.results || [];
-          const br = l.find((r: any) => r.iso_3166_1 === 'BR');
-          const c = (br?.release_dates || []).map((r: any) => r.certification).find((x: string) => x);
+          const br = l.find((r: Json) => r.iso_3166_1 === 'BR');
+          const c = (br?.release_dates || []).map((r: Json) => r.certification).find((x: string) => x);
           return c || '';
         } catch { return ''; }
       };
-      const dir = (data.credits?.crew || []).filter((c: any) => c.job === 'Director').map((c: any) => c.name);
-      const roteiro = (data.credits?.crew || []).filter((c: any) => ['Writer', 'Screenplay', 'Story'].indexOf(c.job) >= 0).map((c: any) => c.name);
+      const dir = (data.credits?.crew || []).filter((c: Json) => c.job === 'Director').map((c: Json) => c.name);
+      const roteiro = (data.credits?.crew || []).filter((c: Json) => ['Writer', 'Screenplay', 'Story'].indexOf(c.job) >= 0).map((c: Json) => c.name);
       if (data.tagline) item.tagline = data.tagline;
       if (!item.isSeries) {
         if (data.runtime) { item.duration = `${Math.floor(data.runtime / 60)}h ${data.runtime % 60}min`; add('Duração', item.duration); }
@@ -1172,39 +1173,39 @@ export class Api {
         add('Direção', dir.slice(0, 3));
         add('Roteiro', roteiro.filter((n: string, i: number, a: string[]) => a.indexOf(n) === i).slice(0, 3));
       } else {
-        add('Criação', (data.created_by || []).map((c: any) => c.name).slice(0, 3));
+        add('Criação', (data.created_by || []).map((c: Json) => c.name).slice(0, 3));
         add('Temporadas', data.number_of_seasons ? `${data.number_of_seasons} (${data.number_of_episodes || '?'} episódios)` : '');
         const rt = (data.episode_run_time || [])[0];
         if (rt) add('Duração do episódio', `${rt} min`);
         add('Estreia', dataBr(data.first_air_date));
-        add('Situação', ({ 'Returning Series': 'Em exibição', Ended: 'Encerrada', Canceled: 'Cancelada', 'In Production': 'Em produção' } as any)[data.status] || data.status);
-        add('Emissora', (data.networks || []).map((n: any) => n.name).slice(0, 3));
+        add('Situação', ({ 'Returning Series': 'Em exibição', Ended: 'Encerrada', Canceled: 'Cancelada', 'In Production': 'Em produção' } as Json)[data.status] || data.status);
+        add('Emissora', (data.networks || []).map((n: Json) => n.name).slice(0, 3));
       }
       const cl = classif();
       add('Classificação', /^\d+$/.test(cl) ? `${cl} anos` : cl === 'L' ? 'Livre' : cl);
       // Nomes em português quando a TV sabe (Intl.DisplayNames); senão, o do TMDB.
       const nomeDe = (tipo: 'region' | 'language', cod: string, padrao: string): string => {
         try {
-          const DN = (Intl as any).DisplayNames;
+          const DN = (Intl as Json).DisplayNames;
           return DN ? new DN(['pt-BR'], { type: tipo }).of(cod) || padrao : padrao;
         } catch { return padrao; }
       };
-      add('Países', (data.production_countries || []).map((c: any) => nomeDe('region', c.iso_3166_1, c.name)).slice(0, 3));
+      add('Países', (data.production_countries || []).map((c: Json) => nomeDe('region', c.iso_3166_1, c.name)).slice(0, 3));
       add('Idioma original', data.original_language ? nomeDe('language', data.original_language, String(data.original_language).toUpperCase()) : '');
       if (data.original_title && data.original_title !== item.title) add('Título original', data.original_title);
       else if (data.original_name && data.original_name !== item.title) add('Título original', data.original_name);
-      add('Estúdios', (data.production_companies || []).map((c: any) => c.name).slice(0, 3));
+      add('Estúdios', (data.production_companies || []).map((c: Json) => c.name).slice(0, 3));
       item.extras = extras;
 
       if (data.credits?.cast && Array.isArray(data.credits.cast)) {
-        item.cast = data.credits.cast.slice(0, 15).map((c: any) => ({
+        item.cast = data.credits.cast.slice(0, 15).map((c: Json) => ({
           id: c.id,
           name: c.name,
           character: c.character,
           photo: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined,
         }));
       }
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   /** Perfil de uma pessoa e tudo em que ela atuou (TMDB). */
@@ -1230,7 +1231,7 @@ export class Api {
         dados.push(morr ? `${nasc} – ${morr}` : `${dataBr(d.birthday)} · ${new Date().getFullYear() - nasc} anos`);
       }
       if (d.place_of_birth) dados.push(d.place_of_birth);
-      const cast: any[] = (d.combined_credits?.cast || []).slice().sort((a: any, b: any) => (b.popularity || 0) - (a.popularity || 0));
+      const cast: Json[] = (d.combined_credits?.cast || []).slice().sort((a: Json, b: Json) => (b.popularity || 0) - (a.popularity || 0));
       return {
         nome: d.name || '',
         foto: d.profile_path ? `https://image.tmdb.org/t/p/w342${d.profile_path}` : undefined,
@@ -1253,7 +1254,7 @@ export class Api {
       const res = await fetch(url);
       if (!res.ok) return false;
       const data = await res.json();
-      const porNumero = new Map<number, any>();
+      const porNumero = new Map<number, Json>();
       for (const e of data.episodes || []) porNumero.set(e.episode_number, e);
       for (const ep of season.episodes) {
         const t = porNumero.get(ep.episodeNumber);
@@ -1317,7 +1318,7 @@ export class Api {
         });
       }
       return saida.sort((a, b) => a.startTime - b.startTime);
-    } catch (e) {
+    } catch {
       return [];
     }
   }
@@ -1353,7 +1354,7 @@ export class Api {
         }
       }
       return radios;
-    } catch (e) {
+    } catch {
       return [];
     }
   }

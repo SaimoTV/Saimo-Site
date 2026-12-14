@@ -41,6 +41,7 @@ export function Radios() {
 
   useEffect(() => {
     // Trocar ou apagar o endereço de canais troca ou esvazia a lista.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- endereço de canais mudou
     setLista(locais());
     if (!link) return;
     let vivo = true;

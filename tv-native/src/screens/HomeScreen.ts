@@ -9,7 +9,7 @@ import { LOJA } from '../loja';
  */
 
 import { State } from '../core/State';
-import { Api, VODItem, Channel, DestaqueFila } from '../core/Api';
+import { Api, VODItem } from '../core/Api';
 import { Storage } from '../core/Storage';
 import { HeroBanner } from '../components/HeroBanner';
 import { Rail, CardModel } from '../components/Rail';

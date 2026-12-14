@@ -3,7 +3,6 @@
  * Barra de progresso com seek, seleção de faixas de áudio, legendas e carrossel de episódios.
  */
 
-import { AudioTrack, SubtitleTrack } from '../player/TVPlayer';
 import { SpatialNav } from '../core/SpatialNav';
 import { icone } from './Icones';
 
@@ -17,7 +16,7 @@ export class PlayerOSD {
   private seekbarFillEl: HTMLElement;
   private buttonsContainer: HTMLElement;
   private episodesDrawerEl: HTMLElement;
-  private hideTimer: any = null;
+  private hideTimer: ReturnType<typeof setTimeout> | undefined;
 
   private onSeekAction?: (deltaSec: number) => void;
   private onTogglePlayAction?: () => void;

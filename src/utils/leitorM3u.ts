@@ -53,7 +53,7 @@ function nomeExibido(linha: string): string {
 function tirarTags(nome: string): { nome: string; qualidade: string | null } {
   let qualidade: string | null = null;
   for (;;) {
-    const m = /\s*[(\[]([^)\]]*)[)\]]\s*$/.exec(nome);
+    const m = /\s*[([]([^)\]]*)[)\]]\s*$/.exec(nome);
     if (!m || !TAG_RUIM.test(m[1])) break;
     const r = RESOLUCAO.exec(m[1]);
     if (r && qualidade === null) qualidade = r[1].toLowerCase();
@@ -87,7 +87,7 @@ function lerSemRede(texto: string): CanalLido[] {
   let pend: Pendente | null = null;
   let opts: { extgrp?: string; referer?: string; ua?: string; licTipo?: string; licChave?: string } = {};
 
-  for (const bruta of texto.replace(/^﻿+/, '').split(/\r\n|\r|\n/)) {
+  for (const bruta of texto.replace(/^\uFEFF+/, '').split(/\r\n|\r|\n/)) {
     const linha = bruta.trim();
     if (!linha) continue;
     if (linha.toUpperCase().startsWith('#EXTM3U')) continue;

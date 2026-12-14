@@ -51,7 +51,7 @@ async function ler(id: string): Promise<CanalLido[]> {
 export async function buscarTexto(url: string): Promise<string> {
   const ctrl = new AbortController();
   const prazo = setTimeout(() => ctrl.abort(), 30000);
-  let texto = '';
+  let texto: string;
   try {
     const r = await fetch(url, { signal: ctrl.signal, redirect: 'follow', cache: 'no-store' });
     if (!r.ok) throw new Error();
@@ -87,7 +87,7 @@ async function baixar(id: string, link: string): Promise<{ canais: CanalLido[]; 
     return { canais: canais.filter((c) => !ehVod(c.fontes[0]?.url || '')), ...vod };
   }
   const texto = await buscarTexto(link);
-  const limpo = texto.replace(/^﻿+/, '').trimStart();
+  const limpo = texto.replace(/^\uFEFF+/, '').trimStart();
   if (!limpo.toUpperCase().startsWith('#EXTM3U') && !/#EXTINF/i.test(limpo)) throw new Error('Isso não parece uma lista .m3u');
   // Filmes e episódios de série da lista saem dos canais e vão para o On Demand.
   const r = ListaVod.separarDoM3u(id, lerM3u(texto));

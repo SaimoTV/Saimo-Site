@@ -124,7 +124,7 @@ export async function baixarLista(link: string): Promise<ConteudoDaLista> {
       return lerListaBaixada(texto);
     };
 
-    let motivo = '';
+    let motivo: string;
     try { motivo = verificarEntrada(await buscarTexto(urlApi(conta))); } catch { return peloM3u(); }
     if (motivo === SEM_API) return peloM3u();
     if (motivo) throw new ErroDeLista(motivo);

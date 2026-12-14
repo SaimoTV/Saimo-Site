@@ -11,6 +11,7 @@
 // Compartilhado pelo site e pelos apps da Samsung e da LG.
 //
 // A senha nunca é mostrada de volta nem entra em log ou em mensagem de erro.
+import type { Json } from '../types/json';
 import type { CanalLido as CanalM3U } from './leitorM3u.ts';
 import { ehRestrito } from './leitorM3u.ts';
 import type { ItemVodM3u } from './classificarM3u.ts';
@@ -79,7 +80,7 @@ export const SEM_API = '\u0000sem-api';
 
 /** `''` se a conta vale; SEM_API; ou o motivo da recusa. */
 export function verificarEntrada(json: string): string {
-  let raiz: any;
+  let raiz: Json;
   try { raiz = JSON.parse(json); } catch { return SEM_API; }
   const info = raiz?.user_info;
   if (!info || typeof info !== 'object') return SEM_API;
@@ -102,7 +103,7 @@ function categorias(json: string): Map<string, string> {
 
 /** `get_live_streams` + categorias → canais, com `.m3u8` e `.ts` como duas fontes. */
 export function canaisDaApi(conta: ContaXtream, streams: string, cats: string, limite = 20000): CanalM3U[] {
-  let lista: any[];
+  let lista: Json[];
   try { lista = JSON.parse(streams); } catch { return []; }
   if (!Array.isArray(lista)) return [];
   const mapa = categorias(cats);
@@ -128,7 +129,7 @@ export function canaisDaApi(conta: ContaXtream, streams: string, cats: string, l
 
 /** `get_vod_streams` + `get_vod_categories` → filmes prontos para o acervo On Demand. */
 export function filmesDaApi(conta: ContaXtream, streams: string, cats: string, limite = 60000): ItemVodM3u[] {
-  let lista: any[];
+  let lista: Json[];
   try { lista = JSON.parse(streams); } catch { return []; }
   if (!Array.isArray(lista)) return [];
   const mapa = categorias(cats);

@@ -3,7 +3,8 @@
  * Desenhado para rolagem de 60 FPS com aceleração de GPU e retenção de foco.
  */
 
-import { SpatialNav } from '../core/SpatialNav';
+import type { Json } from '../core/json';
+
 
 export interface CardModel {
   id: string;
@@ -21,7 +22,7 @@ export interface CardModel {
   /** Já assistido (✓) e como marcar/desmarcar: botão verde ou amarelo do controle, ou a tecla M. */
   marcado?: boolean;
   onMarcar?: () => void;
-  extraData?: any;
+  extraData?: Json;
 }
 
 /** Texto vindo de lista/catálogo vai para o HTML sem poder abrir tags. */
@@ -72,7 +73,7 @@ export class Rail {
       cardEl.id = `card-${card.id}`;
 
       // Conteúdo do Card
-      let innerHtml = '';
+      let innerHtml: string;
       if (this.isWide) {
         innerHtml = `
           <div class="tv-card-wide-inner">

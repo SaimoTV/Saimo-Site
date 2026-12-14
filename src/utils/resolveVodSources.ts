@@ -56,7 +56,7 @@ async function resolverRedeFlixDireto(url: string, signal: AbortSignal): Promise
       try {
         const tickets = JSON.parse(fastMatch[1]);
         launchTicket = versao === 'leg' ? (tickets.legendado || tickets.default) : (tickets.default || tickets.legendado);
-      } catch (_) {}
+      } catch { /* melhor esforço: segue sem */ }
     }
     if (!launchTicket) {
       const mTicket = /playbackResolveTicket\s*=\s*"([^"]+)"/.exec(html);

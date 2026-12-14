@@ -1,10 +1,10 @@
+import type { Json } from './json';
 import { conferirSenha } from '../../../src/perfis/parental';
 /**
  * Gerenciador de Estado Reativo Global do Saimo TV.
  */
 
 import { Channel, VODItem, Novelinha } from './Api';
-import { Storage } from './Storage';
 
 export type ScreenType =
   | 'favorites'
@@ -62,20 +62,20 @@ export class State {
   static unlockedExtras = false;
   static canalEscolhido = false;
 
-  private static listeners: Map<string, Set<(val: any) => void>> = new Map();
+  private static listeners: Map<string, Set<(val: Json) => void>> = new Map();
 
-  static on(event: string, callback: (val: any) => void) {
+  static on(event: string, callback: (val: Json) => void) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
     this.listeners.get(event)!.add(callback);
   }
 
-  static off(event: string, callback: (val: any) => void) {
+  static off(event: string, callback: (val: Json) => void) {
     this.listeners.get(event)?.delete(callback);
   }
 
-  static emit(event: string, data?: any) {
+  static emit(event: string, data?: Json) {
     this.listeners.get(event)?.forEach((cb) => {
       try {
         cb(data);

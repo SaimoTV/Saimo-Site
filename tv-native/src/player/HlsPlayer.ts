@@ -73,7 +73,7 @@ export class HlsPlayer implements TVPlayerInstance {
     this.destroyHls();
     this.video.src = source.url;
     this.video.load();
-    return this.video.play().catch((e: any) => {
+    return this.video.play().catch((e: Error) => {
       if (gen !== this.playGen) return;
       if (e?.name === 'AbortError') return;
       this.events.onError?.(e?.message || 'Erro ao tocar vídeo direto');
@@ -104,7 +104,7 @@ export class HlsPlayer implements TVPlayerInstance {
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
         if (gen !== this.playGen) return;
-        this.video.play().catch((e: any) => {
+        this.video.play().catch((e: Error) => {
           if (gen !== this.playGen || e?.name === 'AbortError') return;
           this.events.onError?.(e?.message || 'Falha ao reproduzir HLS');
         });
@@ -173,7 +173,7 @@ export class HlsPlayer implements TVPlayerInstance {
     if (this.hls) {
       try {
         this.hls.destroy();
-      } catch {}
+      } catch { /* melhor esforço: segue sem */ }
       this.hls = null;
     }
   }

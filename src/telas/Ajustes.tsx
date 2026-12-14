@@ -140,6 +140,7 @@ function AjustesConteudo() {
   useEffect(() => {
     if (location.hash === '#addons') {
       document.getElementById('addons')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- veio pelo link #addons
       setAddonsAberto(true);
     }
   }, [location.hash]);

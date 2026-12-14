@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-function-type, @typescript-eslint/no-this-alias, @typescript-eslint/no-unused-vars, no-var, prefer-rest-params, no-empty */
+// Polyfills em ES5 para TVs antigas: mexem em protótipos e usam `arguments` de propósito.
 /**
  * Polyfills para navegadores antigos de Smart TVs (webOS 3.x Chrome 38, webOS 4.x Chrome 53, Tizen 3/4).
  * Carregado antes de qualquer módulo da aplicação.
@@ -68,7 +70,7 @@
         (Element.prototype as any).msMatchesSelector ||
         (Element.prototype as any).webkitMatchesSelector ||
         function (this: Element, s: string) {
-          var matches = (this.document || this.ownerDocument).querySelectorAll(s);
+          var matches = ((this as any).document || this.ownerDocument).querySelectorAll(s);
           var i = matches.length;
           while (--i >= 0 && matches.item(i) !== this) {}
           return i > -1;
@@ -325,7 +327,7 @@
     caixa.appendChild(document.createElement('div'));
     (document.body || document.documentElement).appendChild(caixa);
     var temGap = caixa.scrollHeight === 1;
-    caixa.parentNode && caixa.parentNode.removeChild(caixa);
+    if (caixa.parentNode) caixa.parentNode.removeChild(caixa);
     if (!temGap) document.documentElement.className += ' sem-gap';
   } catch (e) { /* sem DOM: nada a fazer */ }
 })();

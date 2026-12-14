@@ -14,6 +14,7 @@ import { Toast } from './components/Toast';
 import { NavegacaoMobile } from './components/NavegacaoMobile';
 import { useVoltarFecha } from './hooks/useVoltarFecha';
 import { useCanais } from './hooks/useCanais';
+import { useFiltroDeLista } from './hooks/useFiltroDeLista';
 import { useListas } from './services/listas';
 import { useTemAddons } from './services/addons';
 import { useTemMinhasListas } from './hooks/useTemMinhasListas';
@@ -120,7 +121,10 @@ function TVPage() {
   }
 
   // A grade vem do endereço de canais que a pessoa informou (ver `useCanais`).
-  const channels = useCanais();
+  const todosOsCanais = useCanais();
+  // O Ao vivo mostra (e o CH+/CH− percorre) só a lista escolhida.
+  const filtroDeLista = useFiltroDeLista(todosOsCanais);
+  const channels = filtroDeLista.visiveis;
   const listas = useListas();
   // Sem endereço do Saimo mas com lista própria (M3U ou usuário e senha), o Ao vivo funciona.
   const temMinhas = useTemMinhasListas();
@@ -130,22 +134,22 @@ function TVPage() {
   // que a lista (que vem da rede) o trouxer. Derivado, e não copiado para o
   // estado num efeito: a lista chegando depois não troca um canal escolhido.
   const canalDoLink = useMemo(() => {
-    if (!slug || channels.length === 0) return null;
+    if (!slug || todosOsCanais.length === 0) return null;
     const slugLimpo = slug.replace(/-/g, '').toLowerCase();
-    return channels.find((c) => c.id.replace(/-/g, '').toLowerCase() === slugLimpo)
-      ?? channels.find((c) => c.name.replace(/[\s-]/g, '').toLowerCase() === slugLimpo)
+    return todosOsCanais.find((c) => c.id.replace(/-/g, '').toLowerCase() === slugLimpo)
+      ?? todosOsCanais.find((c) => c.name.replace(/[\s-]/g, '').toLowerCase() === slugLimpo)
       ?? null;
-  }, [slug, channels]);
+  }, [slug, todosOsCanais]);
   const canalEscolhido = escolha && escolha.slug === slug
-    ? (channels.find((ch) => ch.id === escolha.canal.id) ?? escolha.canal)
+    ? (todosOsCanais.find((ch) => ch.id === escolha.canal.id) ?? escolha.canal)
     : null;
   const canalDaEscolha = escolha
-    ? (channels.find((ch) => ch.id === escolha.canal.id) ?? escolha.canal)
+    ? (todosOsCanais.find((ch) => ch.id === escolha.canal.id) ?? escolha.canal)
     : null;
   const selectedChannel = canalEscolhido
     ?? canalDoLink
     ?? canalDaEscolha
-    ?? (lastChannelId ? channels.find((ch) => ch.id === lastChannelId) ?? null : null);
+    ?? (lastChannelId ? todosOsCanais.find((ch) => ch.id === lastChannelId) ?? null : null);
   const setSelectedChannel = useCallback((canal: Channel | null) => {
     setEscolha(canal ? { canal, slug } : null);
   }, [slug]);
@@ -208,7 +212,7 @@ function TVPage() {
   const handleToggleFavorite = useCallback((channelId: string) => {
     setFavorites((prev) => {
       const isFav = prev.includes(channelId);
-      const channel = channels.find((ch) => ch.id === channelId);
+      const channel = todosOsCanais.find((ch) => ch.id === channelId);
       if (isFav) {
         showToast(`${channel?.name} removido dos favoritos`, 'info');
         return prev.filter((id) => id !== channelId);
@@ -217,7 +221,7 @@ function TVPage() {
         return [...prev, channelId];
       }
     });
-  }, [setFavorites, showToast, channels]);
+  }, [setFavorites, showToast, todosOsCanais]);
 
   const handleToggleTheater = useCallback(() => {
     setIsTheaterMode((prev) => !prev);
@@ -290,6 +294,7 @@ function TVPage() {
             <div className="mobile-canais">
               <PainelDeCanais
                 channels={channels}
+                seletorDeLista={filtroDeLista}
                 activeChannelId={selectedChannel?.id || null}
                 favorites={favorites}
                 isOpen={true}
@@ -304,6 +309,7 @@ function TVPage() {
             {(isTheaterMode || deitado) && isChannelsPanelOpen && (
               <PainelDeCanais
                 channels={channels}
+                seletorDeLista={filtroDeLista}
                 activeChannelId={selectedChannel?.id || null}
                 favorites={favorites}
                 isOpen={isChannelsPanelOpen}
@@ -499,6 +505,7 @@ function TVPage() {
             {/* Painel de Canais Flutuante de Vidro como no macOS AoVivo.swift */}
             <PainelDeCanais
               channels={channels}
+              seletorDeLista={filtroDeLista}
               activeChannelId={
                 isMultiScreen && activeSide === 'secondary'
                   ? secondChannel?.id || null

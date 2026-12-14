@@ -659,6 +659,7 @@ export function VodCatalog({
   useEffect(() => {
     let ativo = true;
     // Com o cache na tela não há "carregando": a novidade entra quando chegar.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- começo de uma busca
     if (!memoriaOnDemand.filasDestaque?.length) setCarregandoDados(true);
     void (async () => {
       try {
@@ -795,7 +796,7 @@ export function VodCatalog({
       novelinhas: totalNovelinhas,
       extra: totalExtras,
     };
-  }, [gavetas, todosFilmes.length, todasSeries.length, animesColecao.length, doramasColecao.length, acervoDaSecao, totalNovelinhas]);
+  }, [gavetas, todosFilmes.length, todasSeries.length, animesColecao.length, doramasColecao.length, acervoDaSecao, totalNovelinhas, temSaimoFilmes]);
 
   // Imagens para mosaico de capas das seções
   const colagens = useMemo(() => {
@@ -1067,6 +1068,7 @@ export function VodCatalog({
 
   // Itens em andamento ("Continue assistindo")
   const itensAndamento = useMemo(() => {
+    void versaoAndamento; // muda quando o "continue assistindo" é gravado
     const lista = listaAndamento();
     if (!lista.length) return [];
     return lista
@@ -1197,6 +1199,7 @@ export function VodCatalog({
   const ficha = chaveFicha && fichaAchada?.chave === chaveFicha ? fichaAchada.ficha : null;
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- título trocou
     setTmdbFallbackId(null);
   }, [aberto?.chave]);
 
@@ -2897,6 +2900,7 @@ const LazyFileira = memo(function LazyFileira({ children, altura = 300 }: LazyFi
     const el = ref.current;
     if (!el) return;
     if (typeof IntersectionObserver === 'undefined') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- navegador sem IntersectionObserver
       setVisivel(true);
       return;
     }

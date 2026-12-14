@@ -9,51 +9,21 @@
  *   /api/stream?tipo=series&id=194764&s=1&e=1&versao=dub
  */
 
+/** Dado de fora (JSON de servidor, API nativa da TV): formato não garantido, quem lê confere. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+
 const FENIX_BASE = 'https://fenixflix.fenixhub.online';
 const MAGNET_BASE = 'https://magnetflix.flixbr.online';
 const FROST_BASE = 'https://froststream.cloutteam.com';
 const HOLLY_BASE = 'https://embedplayer2.xyz';
-const REDEFLIX_BASE = 'https://redeflixapi.click';
 const NIXPLAY_BASE = 'https://nixplay.lat';
 const NIXPLAY_USER = 'saimo-vods';
 const NIXPLAY_PASS = '221097';
 const AGENTE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const AGENTE_FROST = 'OnePlay-Matrix/3.3.9 Kodi';
 
-async function melhorVarianteHls(masterUrl: string): Promise<string | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4000);
-  try {
-    const r = await fetch(masterUrl, { headers: { 'User-Agent': AGENTE }, signal: ctrl.signal });
-    if (!r.ok) return null;
-    const texto = await r.text();
-    let melhorBw = -1;
-    let melhorUrl: string | null = null;
-    let pendente = -1;
-    const baseDir = masterUrl.split('?')[0].substring(0, masterUrl.split('?')[0].lastIndexOf('/'));
-    for (const raw of texto.split('\n')) {
-      const linha = raw.trim();
-      if (linha.startsWith('#EXT-X-STREAM-INF')) {
-        const m = /BANDWIDTH=(\d+)/.exec(linha);
-        pendente = m ? parseInt(m[1], 10) : 0;
-      } else if (pendente >= 0 && linha && !linha.startsWith('#')) {
-        const u = linha.startsWith('http') ? linha : `${baseDir}/${linha}`;
-        if (melhorUrl === null || pendente > melhorBw) {
-          melhorBw = pendente;
-          melhorUrl = u;
-        }
-        pendente = -1;
-      }
-    }
-    return melhorUrl;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, episode: string, versao: string, clientIp?: string, debugObj?: any): Promise<string | null> {
+async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, episode: string, versao: string, clientIp?: string, debugObj?: Json): Promise<string | null> {
   if (!/^\d+$/.test(tmdbId)) return null;
   const relPath = isSerie
     ? `/serie/${tmdbId}/${season}/${episode}`
@@ -82,7 +52,8 @@ async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, 
         usedBase = base;
         break;
       }
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       if (debugObj) debugObj[`${base}Err`] = e?.message;
     }
   }
@@ -101,7 +72,8 @@ async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, 
       if (rProxy.ok) {
         html = await rProxy.text();
       }
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       if (debugObj) debugObj.rProxyErr = e?.message;
     }
   }
@@ -112,7 +84,7 @@ async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, 
   let fastTickets: Record<string, string> = {};
   const fastMatch = /fastLaunchTickets\s*=\s*({[^}]+})/.exec(html);
   if (fastMatch?.[1]) {
-    try { fastTickets = JSON.parse(fastMatch[1]); } catch (_) {}
+    try { fastTickets = JSON.parse(fastMatch[1]); } catch { /* melhor esforço: segue sem */ }
   }
   if (debugObj) debugObj.fastTickets = fastTickets;
 
@@ -175,11 +147,13 @@ async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, 
           const j3 = (await r3.json()) as { url?: string };
           if (debugObj) debugObj.finalUrl = j3?.url;
           if (j3?.url) return j3.url;
-        } catch (e: any) {
+        } catch (falha) {
+          const e = falha as Error;
           if (debugObj) debugObj.r3Err = e?.message;
         }
       }
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       if (debugObj) debugObj.err = e?.message || String(e);
     }
   }
@@ -240,12 +214,13 @@ async function buscarAddon(url: string, timeoutMs: number = 5000, customAgent?: 
     }
     const text = await res.text();
     let data: { streams?: StreamItem[] } = {};
-    try { data = JSON.parse(text); } catch {}
+    try { data = JSON.parse(text); } catch { /* melhor esforço: segue sem */ }
     if (data.streams?.length) {
       await caches.default.put(chave, new Response(text, { headers: { 'Cache-Control': 'public, max-age=3600' } }));
     }
     return { streams: data.streams || [], status: res.status, raw: text.slice(0, 200) };
-  } catch (e: any) {
+  } catch (falha) {
+    const e = falha as Error;
     return { streams: [], status: 0, err: e?.message || String(e) };
   } finally {
     clearTimeout(timer);
@@ -283,12 +258,12 @@ function normTituloAnime(s: string): string {
     .trim();
 }
 
-async function buscarJsonCacheado<T = any>(url: string, cacheTtl: number, timeoutMs: number = 4500): Promise<T | null> {
+async function buscarJsonCacheado<T = Json>(url: string, cacheTtl: number, timeoutMs: number = 4500): Promise<T | null> {
   const chave = new Request(url);
   try {
     const hit = await caches.default.match(chave);
     if (hit) return (await hit.json()) as T;
-  } catch {}
+  } catch { /* melhor esforço: segue sem */ }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -320,18 +295,18 @@ async function buscarAnimesFHD(
   season: string,
   episode: string,
   versao: string,
-  debugObj?: any,
+  debugObj?: Json,
 ): Promise<string | null> {
   if (!/^\d+$/.test(cleanId)) return null;
   const endpointTipo = isSerie ? 'tv' : 'movie';
-  const ptData = await buscarJsonCacheado<any>(
+  const ptData = await buscarJsonCacheado<Json>(
     `https://api.themoviedb.org/3/${endpointTipo}/${cleanId}?api_key=${TMDB_PUBLIC_KEY}&language=pt-BR&include_image_language=en,ja,pt,null&append_to_response=images,alternative_titles`,
     86400,
     4000,
   );
   if (!ptData) return null;
   const origLang = String(ptData.original_language || '').toLowerCase();
-  const ehAnimacao = Array.isArray(ptData.genres) && ptData.genres.some((g: any) => Number(g?.id) === 16);
+  const ehAnimacao = Array.isArray(ptData.genres) && ptData.genres.some((g: Json) => Number(g?.id) === 16);
   if (origLang !== 'ja' && !ehAnimacao) {
     if (debugObj) debugObj.skipped = `not-anime:${origLang}`;
     return null;
@@ -357,7 +332,7 @@ async function buscarAnimesFHD(
     ptData.title,
     ptData.original_name,
     ptData.original_title,
-    ...altList.map((a: any) => a?.title),
+    ...altList.map((a: Json) => a?.title),
   ];
   for (const cand of rawNames) {
     if (typeof cand !== 'string' || !/[a-zA-Z0-9]{2,}/.test(cand)) continue;
@@ -369,7 +344,7 @@ async function buscarAnimesFHD(
     }
   }
   if (candidatosBusca.length < 2) {
-    const enData = await buscarJsonCacheado<any>(
+    const enData = await buscarJsonCacheado<Json>(
       `https://api.themoviedb.org/3/${endpointTipo}/${cleanId}?api_key=${TMDB_PUBLIC_KEY}&language=en-US`,
       86400,
       3500,
@@ -677,7 +652,7 @@ async function buscarNoCatalogo(id: string, isSerie: boolean, season: string, ep
         if (achouOutraVersao) return achouOutraVersao;
       }
     }
-  } catch {}
+  } catch { /* melhor esforço: segue sem */ }
   return null;
 }
 
@@ -964,7 +939,7 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
           imdbId = extData.imdb_id;
         }
       }
-    } catch {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   const fenixUrl = isSerie
@@ -987,7 +962,7 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
     : `${HOLLY_BASE}/stream/movie/${prefixId}.json`;
 
   // Busca em paralelo nas origens comuns (FenixFlix, Magnetflix, FrostStream, Hollymovies).
-  let todos: StreamItem[] = [];
+  let todos: StreamItem[];
   const consultas: Promise<AddonResult>[] = [
     buscarFenixComFallbackAnime(fenixUrl, fenixAnimeUrl, 5000, clientIp),
     buscarAddon(magnetUrl, 4000, undefined, clientIp),
@@ -1095,7 +1070,7 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
     escolhido = escolhido.replace(/\/master\.(?:m3u8|txt)(?:\?[^"'\s]*)?/, '/master.txt');
   }
 
-  let animesFhdDebug: any = {};
+  const animesFhdDebug: Json = {};
   if (!escolhido) {
     try {
       const afhdUrl = await buscarAnimesFHD(cleanId, isSerie, season, episode, versao, animesFhdDebug);
@@ -1103,12 +1078,13 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
       if (afhdUrl) {
         escolhido = afhdUrl;
       }
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       animesFhdDebug.error = e?.message || String(e);
     }
   }
 
-  let redeflixDebug: any = {};
+  const redeflixDebug: Json = {};
   // Cadeia RedeFlix: entra quando nenhum addon respondeu vídeo válido
   if (!escolhido) {
     try {
@@ -1118,7 +1094,8 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
         escolhido = redeflixUrl;
         ehUsoUnico = true;
       }
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       redeflixDebug.error = e?.message || String(e);
     }
   }
@@ -1135,7 +1112,7 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
       animesFhdDebug,
       redeflixDebug,
       urlsConsultadas: { fenixUrl, fenixAnimeUrl, magnetUrl, hollyUrl, frostUrl, fenixImdb, fenixAnimeImdb },
-      resultadosAddons: resultados.map((r, i) => ({ status: r.status, err: r.err, count: r.streams.length, raw: r.raw })),
+      resultadosAddons: resultados.map((r) => ({ status: r.status, err: r.err, count: r.streams.length, raw: r.raw })),
       testados,
       ordenadosCount: ordenados.length,
       todosCount: todos.length,
@@ -1159,7 +1136,6 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
         const dubDisponivel = await testarNixplay(nixDubFallback);
         if (dubDisponivel) {
           escolhido = nixDubFallback;
-          ehFallback = true;
         }
       }
 
@@ -1176,12 +1152,15 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
         });
       }
     }
-    let candidato = normalizar(validos[0].url!);
-    if (candidato.includes('froststream.cloutteam.com')) {
-      const d = await desmascararFrost(candidato);
-      if (d) candidato = d;
+    // Sem fonte válida, `escolhido` já é a cópia dublada da Nixplay.
+    if (validos.length) {
+      let candidato = normalizar(validos[0].url!);
+      if (candidato.includes('froststream.cloutteam.com')) {
+        const d = await desmascararFrost(candidato);
+        if (d) candidato = d;
+      }
+      escolhido = candidato;
     }
-    escolhido = candidato;
     ehFallback = true;
   }
 

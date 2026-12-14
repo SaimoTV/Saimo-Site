@@ -8,8 +8,22 @@ import { Channel, Api } from '../core/Api';
 import { SpatialNav } from '../core/SpatialNav';
 import { Storage } from '../core/Storage';
 import { State } from '../core/State';
+import { MinhasListas } from '../core/MinhasListas';
+import { Addons } from '../core/Addons';
+import { escolherLista, separarPorLista } from '../../../src/utils/filtroDeLista';
 
 const LINHAS = 3;
+/** Pílula "Lista: X": OK passa para a próxima lista. */
+const PILULA_LISTA = '__lista';
+
+/** Os canais da lista escolhida (ou todos), com as opções de lista. */
+export function separarCanais(canais: Channel[]) {
+  return separarPorLista(
+    canais,
+    MinhasListas.listas().map((l) => ({ id: l.id, nome: l.nome })),
+    Addons.enabledList().map((a) => ({ id: a.id, nome: a.manifest.name })),
+  );
+}
 const ORDEM = ['TV Aberta', 'Filmes e Séries', 'Esportes', 'Notícias', 'Infantil', 'Documentários', 'Pluto TV', '24 Horas', 'Variedades'];
 
 function hora(d: Date): string {
@@ -24,6 +38,9 @@ export class ChannelDrawer {
   private totalEl: HTMLElement;
   private infoEl: HTMLElement;
   private todos: Channel[] = [];
+  private canais: Channel[] = [];
+  private listas: { id: string; nome: string }[] = [];
+  private escolha = '';
   private filtrados: Channel[] = [];
   private secoes: string[] = [];
   private secao = 0;
@@ -63,15 +80,20 @@ export class ChannelDrawer {
   }
 
   open(channels: Channel[], atual: Channel | null) {
-    this.todos = channels;
+    this.canais = channels;
+    const separado = separarCanais(channels);
+    this.listas = separado.opcoes;
+    this.escolha = separado.escolha;
+    channels = this.todos = separado.visiveis;
     const vistas = new Set(channels.map((c) => c.category || 'Outros'));
     this.secoes = ORDEM.filter((s) => vistas.has(s));
     vistas.forEach((s) => { if (!this.secoes.includes(s)) this.secoes.push(s); });
     if (Storage.getFavoriteChannels().size > 0) this.secoes.unshift('Favoritos');
     if (!this.escolhendo) this.secoes.push('Multi tela');
 
+    if (this.listas.length) this.secoes.unshift(PILULA_LISTA);
     const i = atual ? this.secoes.indexOf(atual.category) : -1;
-    this.secao = i >= 0 ? i : 0;
+    this.secao = i >= 0 ? i : Math.min(this.listas.length ? 1 : 0, this.secoes.length - 1);
     this.area = 'lista';
     this.filtrar();
     if (atual) {
@@ -109,7 +131,7 @@ export class ChannelDrawer {
   private filtrar() {
     const nome = this.secoes[this.secao];
     const favs = Storage.getFavoriteChannels();
-    this.filtrados = this.todos.filter((c) => (nome === 'Favoritos' ? favs.has(c.name) : (c.category || 'Outros') === nome));
+    this.filtrados = this.todos.filter((c) => (nome === PILULA_LISTA ? true : nome === 'Favoritos' ? favs.has(c.name) : (c.category || 'Outros') === nome));
     this.foco = 0;
     this.topo = 0;
   }
@@ -121,7 +143,9 @@ export class ChannelDrawer {
     let html = '';
     this.secoes.forEach((s, i) => {
       const classe = i !== this.secao ? '' : this.area === 'chips' ? 'foco' : 'atual';
-      html += `<span id="pc-chip-${i}" class="tv-chip ${classe}">${s}</span>`;
+      const atual = this.listas.filter((l) => l.id === this.escolha)[0];
+      const texto = s === PILULA_LISTA ? `Lista: ${atual ? atual.nome : 'Todas'}` : s;
+      html += `<span id="pc-chip-${i}" class="tv-chip ${classe}">${texto}</span>`;
     });
     this.chipsEl.innerHTML = html;
     const chip = this.chipsEl.querySelector<HTMLElement>(`#pc-chip-${this.secao}`);
@@ -191,6 +215,14 @@ export class ChannelDrawer {
       if (k === 37 && this.secao > 0) this.secao--;
       else if (k === 39 && this.secao < this.secoes.length - 1) this.secao++;
       else if (k === 13 && this.secoes[this.secao] === 'Multi tela') { this.onMulti?.(); return; }
+      else if (k === 13 && this.secoes[this.secao] === PILULA_LISTA) {
+        const ids = [''].concat(this.listas.map((l) => l.id));
+        escolherLista(ids[(ids.indexOf(this.escolha) + 1) % ids.length]);
+        this.open(this.canais, State.currentChannel);
+        this.area = 'chips';
+        this.secao = 0;
+        this.filtrar();
+      }
       else if (k === 40 || k === 13) this.area = 'lista';
       else if (k === 38) { this.onSubir?.(); return; }
       else return;

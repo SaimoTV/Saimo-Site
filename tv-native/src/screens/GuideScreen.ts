@@ -5,7 +5,7 @@
  */
 
 import { State } from '../core/State';
-import { Api, Channel, EpgProgram } from '../core/Api';
+import { Api, Channel } from '../core/Api';
 import { SpatialNav } from '../core/SpatialNav';
 
 function esc(t: string): string {
@@ -75,7 +75,7 @@ export class GuideScreen {
   private renderChannels() {
     this.channelListEl.innerHTML = '';
 
-    State.channels.forEach((ch, idx) => {
+    State.channels.forEach((ch) => {
       const item = document.createElement('div');
       item.className = 'tv-guide-channel-item nav-focusable';
       item.setAttribute('data-nav', 'true');

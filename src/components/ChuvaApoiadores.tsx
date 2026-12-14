@@ -33,6 +33,7 @@ function SlotApoiador({
   baseLeft,
 }: SlotProps) {
   const [ciclo, setCiclo] = useState(0);
+  const [atraso, setAtraso] = useState(0);
   const [apoiador, setApoiador] = useState<Apoiador>(() => sortearApoiador(lista));
 
   const [jitterX, setJitterX] = useState(() => (Math.random() * 4 - 2)); // -2% a +2%
@@ -40,6 +41,7 @@ function SlotApoiador({
 
   // Quando a lista de apoiadores carrega ou é atualizada, reflete o novo valor e estilo na hora
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lista nova chegou
     setApoiador((atual) => {
       const achado = lista.find((a) => a.nome === atual.nome);
       if (achado) {
@@ -60,10 +62,12 @@ function SlotApoiador({
     setApoiador(sortearApoiador(lista));
     setJitterX(Math.random() * 4 - 2);
     setVelocidadeOffset(Math.random() * 2 - 1);
+    setAtraso(Math.random() * 1.5);
     setCiclo((c) => c + 1);
   };
 
-  const delayCss = ciclo === 0 ? `${initialDelay}s` : `${Math.random() * 1.5}s`;
+  // Sorteado a cada volta, não a cada desenho (mudaria a animação no meio).
+  const delayCss = ciclo === 0 ? `${initialDelay}s` : `${atraso}s`;
   const duracaoFinal = Math.max(12, estilo.durationSeconds + velocidadeOffset);
 
   const animacaoNome = driftDirection === 'Left' ? 'subirApoiadorDriftLeft' : 'subirApoiadorDriftRight';
@@ -82,8 +86,8 @@ function SlotApoiador({
         animationName: animacaoNome,
         animationDuration: `${duracaoFinal.toFixed(1)}s`,
         animationDelay: delayCss,
-        ['--target-opacity' as any]: estilo.opacity,
-        ['--fs' as any]: estilo.fontSize,
+        ['--target-opacity' as string]: estilo.opacity,
+        ['--fs' as string]: estilo.fontSize,
       }}
     >
       {apoiador.nome}
@@ -97,6 +101,37 @@ function SlotApoiador({
       )}
     </span>
   );
+}
+
+/** Posição e atraso sorteados de cada faixa da chuva. */
+function sortearFaixas(totalSlots: number) {
+  const margemEsquerda = 3;
+  const larguraUtil = 92;
+  const passoFaixa = larguraUtil / Math.max(1, totalSlots - 1);
+
+  const delays: number[] = [];
+  const stepDelay = 22 / totalSlots;
+  for (let i = 0; i < totalSlots; i++) {
+    const baseD = -(i * stepDelay + 0.5);
+    const randomJitter = (Math.random() - 0.5) * stepDelay * 1.5;
+    delays.push(parseFloat((baseD + randomJitter).toFixed(1)));
+  }
+
+  for (let i = delays.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [delays[i], delays[j]] = [delays[j], delays[i]];
+  }
+
+  return Array.from({ length: totalSlots }, (_, i) => {
+    const baseLeft = margemEsquerda + i * passoFaixa + (Math.random() * 2 - 1);
+    const driftDirection = i % 2 === 0 ? 'Left' : 'Right';
+    return {
+      slotId: i,
+      baseLeft,
+      initialDelay: delays[i],
+      driftDirection: driftDirection as 'Left' | 'Right',
+    };
+  });
 }
 
 export function ChuvaApoiadores() {
@@ -128,35 +163,7 @@ export function ChuvaApoiadores() {
   // 24 faixas no desktop, 12 no mobile
   const totalSlots = typeof window !== 'undefined' && window.innerWidth < 680 ? 12 : 24;
 
-  const slotsConfig = useMemo(() => {
-    const margemEsquerda = 3;
-    const larguraUtil = 92;
-    const passoFaixa = larguraUtil / Math.max(1, totalSlots - 1);
-
-    const delays: number[] = [];
-    const stepDelay = 22 / totalSlots;
-    for (let i = 0; i < totalSlots; i++) {
-      const baseD = -(i * stepDelay + 0.5);
-      const randomJitter = (Math.random() - 0.5) * stepDelay * 1.5;
-      delays.push(parseFloat((baseD + randomJitter).toFixed(1)));
-    }
-
-    for (let i = delays.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [delays[i], delays[j]] = [delays[j], delays[i]];
-    }
-
-    return Array.from({ length: totalSlots }, (_, i) => {
-      const baseLeft = margemEsquerda + i * passoFaixa + (Math.random() * 2 - 1);
-      const driftDirection = i % 2 === 0 ? 'Left' : 'Right';
-      return {
-        slotId: i,
-        baseLeft,
-        initialDelay: delays[i],
-        driftDirection: driftDirection as 'Left' | 'Right',
-      };
-    });
-  }, [totalSlots]);
+  const slotsConfig = useMemo(() => sortearFaixas(totalSlots), [totalSlots]);
 
   return (
     <div

@@ -11,6 +11,10 @@
  * Formato igual ao que os apps já leem (teams, league, time_start, players).
  * Horários em Brasília (-03:00). Jogo sem canal confirmado também entra.
  */
+
+/** Dado de fora (JSON de servidor, API nativa da TV): formato não garantido, quem lê confere. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
 import { origemPermitida, recusarOrigem } from './_lib/origem';
 
 
@@ -410,7 +414,7 @@ async function liga(item: Liga, grades: Map<string[], Programa[]>): Promise<Even
   try {
     const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${item.caminho}/scoreboard?lang=pt&region=br`, { signal: ctrl.signal });
     if (!r.ok) return [];
-    const d: any = await r.json();
+    const d: Json = await r.json();
     const nomeLiga = d?.leagues?.[0]?.name ?? '';
     const logoLiga = d?.leagues?.[0]?.logos?.[0]?.href ?? '';
     const saida: EventoSaida[] = [];

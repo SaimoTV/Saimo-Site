@@ -326,7 +326,7 @@ export function limparTituloVod(bruto: string): { nome: string; versao: string |
 
   for (;;) {
     const t = nome.trimEnd();
-    const m = /\s*([(\[])([^)\]]*)[)\]]$/.exec(t);
+    const m = /\s*([([])([^)\]]*)[)\]]$/.exec(t);
     if (m) {
       const c = dobrar(m[2].trim());
       if (TAGS_LEG.has(c)) { versao = versao ?? 'leg'; nome = t.slice(0, m.index); continue; }
@@ -352,7 +352,7 @@ export function limparTituloVod(bruto: string): { nome: string; versao: string |
   }
 
   // Tags de versão no meio, ex.: "Matrix [L] (1999)"
-  nome = nome.replace(/\s*[(\[]([^)\]]+)[)\]]\s*/g, (trecho, miolo: string) => {
+  nome = nome.replace(/\s*[([]([^)\]]+)[)\]]\s*/g, (trecho, miolo: string) => {
     const c = dobrar(miolo.trim());
     if (TAGS_LEG.has(c)) { versao = versao ?? 'leg'; return ' '; }
     if (TAGS_DUB.has(c)) { versao = versao ?? 'dub'; return ' '; }

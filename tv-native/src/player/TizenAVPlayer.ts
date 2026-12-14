@@ -4,6 +4,7 @@
  * garantindo reprodução 4K/HDR sem travar o processador da TV.
  */
 
+import type { Json } from '../core/json';
 import Hls from 'hls.js';
 import {
   TVPlayerInstance, PlaybackSource, PlayerEvents, AudioTrack, SubtitleTrack,
@@ -14,7 +15,7 @@ import { HlsPlayer } from './HlsPlayer';
 export class TizenAVPlayer implements TVPlayerInstance {
   private rect = [0, 0, 1920, 1080];
   private video: HTMLVideoElement;
-  private avplay: any;
+  private avplay: Json;
   private events: PlayerEvents;
   private fallbackHls: HlsPlayer | null = null;
   private backend: 'none' | 'avplay' | 'hls' = 'none';
@@ -24,7 +25,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
   private playGen = 0;
   private currentDuration = 0;
   private currentPosition = 0;
-  private timer: any = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private isPrepared = false;
   /** Posição pedida (s) antes de o AVPlay terminar de preparar: entra assim que ele estiver pronto. */
   private pendingSeek: number | null = null;
@@ -34,7 +35,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
   constructor(videoElement: HTMLVideoElement, events: PlayerEvents) {
     this.video = videoElement;
     this.events = events;
-    this.avplay = (window as any).webapis?.avplay;
+    this.avplay = window.webapis?.avplay;
   }
 
   private setMseActive(active: boolean) {
@@ -85,8 +86,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
     clearInterval(this.timer);
     if (!this.avplay) return;
     // Chamadas em try/catch separados: stop() falha em IDLE/NONE e não pode pular o close().
-    try { this.avplay.stop(); } catch {}
-    try { this.avplay.close(); } catch {}
+    try { this.avplay.stop(); } catch { /* melhor esforço: segue sem */ }
+    try { this.avplay.close(); } catch { /* melhor esforço: segue sem */ }
   }
 
   private handleAvplayError(gen: number, msg: string) {
@@ -112,7 +113,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
       if (gen === this.playGen) this.video.playbackRate = this.velocidade;
       if (this.pendingSeek !== null && gen === this.playGen) { this.fallbackHls?.seek(this.pendingSeek); }
       this.pendingSeek = null;
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       if (gen !== this.playGen || this.backend !== 'hls') return;
       this.events.onError?.(e?.message || 'Erro no player HLS no Tizen');
     }
@@ -138,7 +140,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
       try {
         this.avplay.setDisplayRect(this.rect[0], this.rect[1], this.rect[2], this.rect[3]);
         this.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO');
-      } catch {}
+      } catch { /* melhor esforço: segue sem */ }
 
       // Otimização de Buffers para Live e VOD (alguns modelos antigos não suportam todas as chaves)
       try {
@@ -149,7 +151,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
           this.avplay.setBufferingParam?.('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 3);
           this.avplay.setBufferingParam?.('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 5);
         }
-      } catch {}
+      } catch { /* melhor esforço: segue sem */ }
 
       // Headers (Referer, User-Agent e proxyHeaders.request de addons Stremio)
       const headerMap: Record<string, string> = {};
@@ -166,7 +168,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
       }
       const ua = source.userAgent || headerMap['User-Agent'] || headerMap['user-agent'];
       if (ua) {
-        try { this.avplay.setStreamingProperty?.('USER_AGENT', ua); } catch {}
+        try { this.avplay.setStreamingProperty?.('USER_AGENT', ua); } catch { /* melhor esforço: segue sem */ }
         delete headerMap['User-Agent'];
         delete headerMap['user-agent'];
       }
@@ -177,7 +179,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
           const k = headerKeys[i];
           customHeaders += `${k}: ${headerMap[k]}\r\n`;
         }
-        try { this.avplay.setStreamingProperty?.('CUSTOM_MESSAGE', customHeaders); } catch {}
+        try { this.avplay.setStreamingProperty?.('CUSTOM_MESSAGE', customHeaders); } catch { /* melhor esforço: segue sem */ }
       }
 
       // ClearKey DRM para canais e filmes DASH protegidos
@@ -188,7 +190,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
             drm_type: 'CLEARKEY',
             keys: [{ key_id: kid, key: key }],
           });
-          try { this.avplay.setDrm?.('CLEARKEY', 'SetProperties', drmParam); } catch {}
+          try { this.avplay.setDrm?.('CLEARKEY', 'SetProperties', drmParam); } catch { /* melhor esforço: segue sem */ }
         }
       }
 
@@ -207,7 +209,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
         onstreamcompleted: () => {
           if (gen === this.playGen) this.events.onEnded?.();
         },
-        onerror: (eventType: any) => {
+        onerror: (eventType: Json) => {
           console.error('[TizenAVPlayer] Erro de reprodução:', eventType);
           this.handleAvplayError(gen, `Erro AVPlay: ${eventType}`);
         },
@@ -223,7 +225,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
           this.pendingSeek = null;
           if (alvo !== null && alvo > 0) {
             try {
-              this.avplay.seekTo(alvo * 1000, () => { try { this.avplay.play(); } catch {} }, () => { try { this.avplay.play(); } catch {} });
+              this.avplay.seekTo(alvo * 1000, () => { try { this.avplay.play(); } catch { /* melhor esforço: segue sem */ } }, () => { try { this.avplay.play(); } catch { /* melhor esforço: segue sem */ } });
             } catch {
               this.avplay.play();
             }
@@ -232,16 +234,17 @@ export class TizenAVPlayer implements TVPlayerInstance {
           }
           try {
             this.currentDuration = (this.avplay.getDuration() || 0) / 1000;
-          } catch {}
+          } catch { /* melhor esforço: segue sem */ }
           if (this.velocidade !== 1) this.aplicarVelocidadeAvplay(this.velocidade);
           this.extractTracks();
         },
-        (err: any) => {
+        (err: Json) => {
           console.error('[TizenAVPlayer] Falha no prepareAsync:', err);
           this.handleAvplayError(gen, 'Falha ao preparar stream no Tizen');
         }
       );
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       console.error('[TizenAVPlayer] Exceção ao abrir fluxo:', e);
       this.handleAvplayError(gen, e?.message || 'Erro inesperado no Tizen');
     }
@@ -290,21 +293,21 @@ export class TizenAVPlayer implements TVPlayerInstance {
         }
       }
       this.events.onTracksReady?.(audio, subs);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   pause() {
     if (this.backend === 'hls') { this.fallbackHls?.pause(); return; }
     try {
       if (this.isPrepared) this.avplay.pause();
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   resume() {
     if (this.backend === 'hls') { this.fallbackHls?.resume(); return; }
     try {
       if (this.isPrepared) this.avplay.play();
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   private aplicarVelocidadeAvplay(v: number): boolean {
@@ -338,7 +341,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
     if (this.backend === 'avplay' && !this.isPrepared) { this.pendingSeek = seconds; return; }
     try {
       if (this.isPrepared) this.avplay.seekTo(seconds * 1000);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   stop() {
@@ -380,7 +383,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
     if (this.backend === 'hls') { this.fallbackHls?.setAudioTrack(index); return; }
     try {
       this.avplay.setSelectTrack('AUDIO', index);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   setSubtitleTrack(index: number) {
@@ -391,6 +394,6 @@ export class TizenAVPlayer implements TVPlayerInstance {
       } else {
         this.avplay.setSelectTrack('TEXT', index);
       }
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 }

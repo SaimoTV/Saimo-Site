@@ -1,3 +1,4 @@
+import type { Json } from '../types/json';
 import { ehAppDaTv, ehTv, setaRecente } from '../plataforma/tv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { useDpad } from '../contexts/dpadContexto';
@@ -279,7 +280,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       setResolvidas({ movie, sources });
       if (sources.length === 0) {
         setIsLoading(false);
-        const ehSoApps = (sources as any).somenteApp || fontesOriginais.every(s => {
+        const ehSoApps = (sources as Json).somenteApp || fontesOriginais.every(s => {
           try { return new URL(s.url).pathname === '/api/stream'; } catch { return false; }
         });
         if (ehSoApps) {
@@ -1417,7 +1418,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         video.load();
       }
     }
-  }, [movie, urlAtiva]);
+  }, [movie, urlAtiva, fontes, fonteIdx]);
 
   // Abrir em player externo
   const openInExternalPlayer = useCallback((player: string) => {

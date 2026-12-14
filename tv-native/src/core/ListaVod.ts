@@ -12,6 +12,7 @@
  * (sem classificação indicativa conhecida, fica escondido).
  */
 
+import type { Json } from './json';
 import { ehRestrito } from '../../../src/utils/leitorM3u';
 import type { CanalLido } from '../../../src/utils/leitorM3u';
 import { classificarItem } from '../../../src/utils/classificarM3u';
@@ -95,7 +96,7 @@ function mapaCategorias(json: string): { mapa: Map<string, string>; ordem: strin
   return { mapa, ordem };
 }
 
-function lerArray(json: string): any[] {
+function lerArray(json: string): Json[] {
   try { const v = JSON.parse(json); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
@@ -320,10 +321,10 @@ export class ListaVod {
       const l = this.listas().find((x) => x.id === ref.id);
       const conta = l && deLink(l.link);
       if (!conta) return;
-      let raiz: any;
+      let raiz: Json;
       try { raiz = JSON.parse(await this.buscar(`${urlApi(conta, 'get_series_info')}&series_id=${encodeURIComponent(ref.serie)}`)); } catch { return; }
       const bruto = raiz?.episodes;
-      const grupos: any[][] = Array.isArray(bruto) ? (Array.isArray(bruto[0]) ? bruto : [bruto]) : bruto && typeof bruto === 'object' ? Object.values(bruto) : [];
+      const grupos: Json[][] = Array.isArray(bruto) ? (Array.isArray(bruto[0]) ? bruto : [bruto]) : bruto && typeof bruto === 'object' ? Object.values(bruto) : [];
       for (const lista of grupos) {
         if (!Array.isArray(lista)) continue;
         for (const ep of lista) {

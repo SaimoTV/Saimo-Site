@@ -14,6 +14,7 @@
  * - Remoções (./remocoes.ts): o que sai daqui é anotado (olhando o antes e o
  *   depois de cada gravação) e viaja no pacote, para a união não trazer de volta.
  */
+import type { Json } from '../types/json';
 import type { Adaptador, DadosDoPerfil } from './conta';
 import { gravarNoPerfil, idAtivo, lerDoPerfil } from '../perfis/perfis';
 import type { Andamento } from '../services/continuar';
@@ -27,7 +28,7 @@ import {
 } from './remocoes';
 import { aoMudarAddons, aplicarDadosConnect, exportConnectDadosPayload } from '../services/addons';
 
-type Obj = Record<string, any>;
+type Obj = Record<string, Json>;
 
 const C_CONTINUAR = 'saimo-continuar';
 const C_FAV_TITULOS = 'saimo-vod-favoritos';
@@ -221,7 +222,7 @@ function nomeDoAparelho(): string {
  * remoção quando a fileira encolheu (o corte em 20 ao entrar um novo não é remoção).
  */
 function anotarMudanca(chave: string, antes: string | null, depois: string | null): void {
-  const ler = (v: string | null): any[] => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+  const ler = (v: string | null): Json[] => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const a = ler(antes), d = ler(depois);
   const id = idAtivo();
   const reg = lerRegistro(id);

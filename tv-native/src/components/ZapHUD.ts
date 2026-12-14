@@ -16,7 +16,7 @@ export class ZapHUD {
   private currentTimingEl: HTMLElement;
   private progressBarEl: HTMLElement;
   private nextProgramEl: HTMLElement;
-  private hideTimer: any = null;
+  private hideTimer: ReturnType<typeof setTimeout> | undefined;
   private onOpenSources?: () => void;
 
   constructor() {

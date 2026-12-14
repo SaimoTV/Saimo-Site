@@ -3,10 +3,13 @@ import type { Channel } from '../types/channel';
 import { categoryOrder } from '../data/categorias';
 import { ChannelIcon } from './ChannelIcon';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
+import { escolherLista, type OpcaoDeLista } from '../utils/filtroDeLista';
 import './PainelDeCanais.css';
 
 interface PainelDeCanaisProps {
   channels: Channel[];
+  /** Listas que a pessoa pode escolher; vazio quando só há uma. */
+  seletorDeLista?: { opcoes: OpcaoDeLista[]; escolha: string };
   activeChannelId: string | null;
   favorites: string[];
   isOpen: boolean;
@@ -103,6 +106,7 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
 
 export const PainelDeCanais = memo(function PainelDeCanais({
   channels,
+  seletorDeLista,
   activeChannelId,
   favorites,
   isOpen,
@@ -408,6 +412,17 @@ export const PainelDeCanais = memo(function PainelDeCanais({
 
       {/* Pílulas de Categoria horizontais */}
       <div className="painel-pilulas-scroll">
+        {seletorDeLista && seletorDeLista.opcoes.length > 0 && (
+          <select
+            className="painel-pilula painel-lista-select"
+            aria-label="Canais de qual lista"
+            value={seletorDeLista.escolha}
+            onChange={(e) => escolherLista(e.target.value)}
+          >
+            <option value="">Lista: Todas</option>
+            {seletorDeLista.opcoes.map((o) => <option key={o.id} value={o.id}>Lista: {o.nome}</option>)}
+          </select>
+        )}
         {categorias.map((cat) => {
           const ativa = categoriaAtiva === cat;
           return (

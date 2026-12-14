@@ -8,6 +8,7 @@
  * - Listas: as Minhas listas que vieram de link.
  * - Addons e Debrid: o formato do Connect (core/Addons).
  */
+import type { Json } from './json';
 import type { Adaptador, DadosDoPerfil } from '../../../src/conta/conta';
 import { gravarNoPerfil, lerDoPerfil } from '../../../src/perfis/perfis';
 import type { InfoTitulo, VODProgress } from './Storage';
@@ -23,7 +24,7 @@ import { Platform } from './Platform';
 import { State } from './State';
 import { normalizarEndereco } from '../../../src/utils/enderecoLista';
 
-type Obj = Record<string, any>;
+type Obj = Record<string, Json>;
 
 const C_PROGRESSO = 'saimo_tv_vod_progress';
 const C_FAV_VOD = 'saimo_tv_fav_vod';

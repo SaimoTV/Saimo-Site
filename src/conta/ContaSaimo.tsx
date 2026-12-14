@@ -20,6 +20,7 @@ function haQuanto(ms: number): string {
   return h < 24 ? `sincronizado há ${h} h` : `sincronizado há ${Math.floor(h / 24)} d`;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- ajudante do mesmo módulo
 export function useConta() {
   const [conta, setConta] = useState(estadoConta());
   useEffect(() => aoMudarConta(setConta), []);
@@ -162,6 +163,7 @@ export function AprovarTv({ inicial = '', aoAprovar }: { inicial?: string; aoApr
   const [tv, setTv] = useState(inicial);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- código chegou pelo link do QR
   useEffect(() => { if (inicial) setTv(inicial); }, [inicial]);
   const valido = (codigoDoQr(tv) ?? '').length === 8;
   return (

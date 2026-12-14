@@ -177,10 +177,9 @@ export function EventsModal({ onClose, onWatch }: EventsModalProps) {
     const porGrupo: Jogo[][] = GRUPOS.map(() => []);
     for (const j of restantes) porGrupo[grupoDe(j, agora)].push(j);
     return { grupos: porGrupo, total: restantes.length, vivos: porGrupo[0].length, todos };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jogos, agora, filtro]);
-  const esportes = useMemo(() => esportesDos(todos, campos), [todos]); // eslint-disable-line react-hooks/exhaustive-deps
-  const campeonatos = useMemo(() => campeonatosDos(todos, campos, filtro), [todos, filtro]); // eslint-disable-line react-hooks/exhaustive-deps
+      }, [jogos, agora, filtro]);
+  const esportes = useMemo(() => esportesDos(todos, campos), [todos]);
+  const campeonatos = useMemo(() => campeonatosDos(todos, campos, filtro), [todos, filtro]);
 
   const abrir = useCallback((j: Jogo) => {
     if (!j.canal) return;

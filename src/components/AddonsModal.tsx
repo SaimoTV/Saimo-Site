@@ -65,6 +65,7 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
 
   useEffect(() => {
     if (!aberta) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia o formulário ao abrir
     setAba(abaInicial);
     setAviso(null);
     const nextChaves: Record<DebridProviderId, string> = {

@@ -52,7 +52,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
         if (ativo && ativo !== c && ativo.tagName === 'INPUT') ativo.blur();
         window.setTimeout(() => {
           c.focus();
-          try { const n = c.value.length; c.setSelectionRange(n, n); } catch (e) { /* campo sem seleção */ }
+          try { const n = c.value.length; c.setSelectionRange(n, n); } catch { /* campo sem seleção */ }
         }, 30);
       });
     });
@@ -84,7 +84,8 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
       await acao();
       this.aviso.textContent = '';
       State.channels = await Api.fetchChannels(true);
-    } catch (e: any) {
+    } catch (falha) {
+      const e = falha as Error;
       this.aviso.textContent = e.message || 'Não consegui baixar essa lista';
     }
     this.desenhar();
@@ -98,7 +99,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
     const nf = f ? normalizarEndereco(f) : '';
     if ((c && !nc) || (f && !nf)) { this.aviso.textContent = 'Esse endereço não parece válido'; return; }
     Storage.savePrefs({ urlCanais: nc || '', urlFilmes: nf || '' });
-    try { localStorage.setItem('saimo_tv_links_em', String(Date.now())); } catch {}
+    try { localStorage.setItem('saimo_tv_links_em', String(Date.now())); } catch { /* melhor esforço: segue sem */ }
     this.aviso.textContent = 'Endereços salvos. Recarregando…';
     // Recarrega: todas as telas leem a lista de novo, sem restos da anterior.
     window.setTimeout(() => window.location.reload(), 600);

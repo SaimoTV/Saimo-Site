@@ -727,6 +727,8 @@ export const VideoPlayer = memo(function VideoPlayer({
       limpar();
       if (nativo || document.visibilityState === 'hidden') { video.removeAttribute('src'); video.load(); }
     };
+  // Trocar de multi tela não pode reiniciar o vídeo; o DNS acompanha canal e fonte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel, attempts, sourceIndex, reloadTick, semCaminhoNoSite, soNoApp, tentavel, suspenso]);
 
   // Volume sync

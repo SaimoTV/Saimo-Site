@@ -6,6 +6,7 @@
  * aviso que fica em Ajustes até ser dispensado. A primeira olhada numa série
  * só marca a contagem, sem avisar. (ES5: roda em TVs antigas.)
  */
+import type { Json } from './json';
 import { Storage } from './Storage';
 import { Api } from './Api';
 import { series } from '../../../src/services/vodService';
@@ -19,13 +20,13 @@ function ler(): Dados {
   try {
     const d = JSON.parse(localStorage.getItem(chave()) || '{}');
     return { vistos: d.vistos || {}, avisos: d.avisos || {} };
-  } catch (e) {
+  } catch {
     return { vistos: {}, avisos: {} };
   }
 }
 
 function gravar(d: Dados) {
-  try { localStorage.setItem(chave(), JSON.stringify(d)); } catch (e) { /* sem espaço */ }
+  try { localStorage.setItem(chave(), JSON.stringify(d)); } catch { /* sem espaço */ }
 }
 
 export function resumoNovosEpisodios(): string {
@@ -53,16 +54,16 @@ export function verificarNovosEpisodios(): Promise<string[]> {
   return Api.fetchFichas().then((pool) => {
     const dados = ler();
     const novas: string[] = [];
-    const porLetra: { [l: string]: Promise<any[]> } = {};
+    const porLetra: { [l: string]: Promise<Json[]> } = {};
     const tarefas = favoritos.map((titulo) => {
-      let item: any = null;
+      let item: Json = null;
       for (let i = 0; i < pool.length; i++) {
         if (pool[i].isSeries && pool[i].title === titulo) { item = pool[i]; break; }
       }
       if (!item || !item.letra) return Promise.resolve();
       if (!porLetra[item.letra]) porLetra[item.letra] = series(item.letra).catch(() => []);
       return porLetra[item.letra].then((lista) => {
-        let achada: any = null;
+        let achada: Json = null;
         for (let i = 0; i < lista.length; i++) {
           if (lista[i].titulo === titulo) { achada = lista[i]; break; }
         }

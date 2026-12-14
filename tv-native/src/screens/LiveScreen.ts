@@ -13,7 +13,7 @@ import { Storage } from '../core/Storage';
 import { TVPlayerInstance } from '../player/TVPlayer';
 import { HlsPlayer } from '../player/HlsPlayer';
 import { ZapHUD } from '../components/ZapHUD';
-import { ChannelDrawer } from '../components/ChannelDrawer';
+import { ChannelDrawer, separarCanais } from '../components/ChannelDrawer';
 import { SourceModal } from '../components/SourceModal';
 import { SpatialNav } from '../core/SpatialNav';
 import { LogoCarregando } from '../components/LogoCarregando';
@@ -26,18 +26,18 @@ export class LiveScreen {
   private drawer: ChannelDrawer;
   private sourceModal: SourceModal;
   private opcoes = new Escolha();
-  private segurarOk: any = null;
+  private segurarOk: ReturnType<typeof setTimeout> | undefined;
   private okSegurou = false;
   private player: TVPlayerInstance;
 
   private numericBuffer = '';
-  private numericTimer: any = null;
+  private numericTimer: ReturnType<typeof setTimeout> | undefined;
   private isTuning = false;
   private tuneSeq = 0;
   /** Fontes já tentadas no canal atual; acabadas, avisa em vez de rodar em círculo. */
   private tentadas = new Set<number>();
   /** Vigia: fonte que não anda em PRAZO_FONTE ms desce para a seguinte. */
-  private vigia: any = null;
+  private vigia: ReturnType<typeof setTimeout> | undefined;
   private static PRAZO_FONTE = 15000;
   /** A fonte no ar já tocou: um erro depois disso tenta ela de novo antes de trocar. */
   private confirmada = false;
@@ -83,7 +83,7 @@ export class LiveScreen {
     window.addEventListener('keyup', (e) => {
       if (e.keyCode !== 13) return;
       clearTimeout(this.segurarOk);
-      this.segurarOk = null;
+      this.segurarOk = undefined;
     }, true);
     // VOLTAR com a lista lateral aberta: só fecha a lista (o canal volta à tela cheia).
     State.on('live-fechar-painel', () => this.fecharPainel());
@@ -149,7 +149,7 @@ export class LiveScreen {
   private player2: HlsPlayer | null = null;
   private segundo: Channel | null = null;
   private avisoMulti: HTMLElement | null = null;
-  private prazoMulti: any = null;
+  private prazoMulti: ReturnType<typeof setTimeout> | undefined;
 
   private janela(x: number, y: number, w: number, h: number) {
     this.player.setRect?.(x, y, w, h);
@@ -412,17 +412,25 @@ export class LiveScreen {
   }
 
   zapNext() {
-    if (State.channels.length === 0) return;
-    const curIdx = State.currentChannel ? State.channels.findIndex((c) => c.id === State.currentChannel!.id) : -1;
-    const nextIdx = (curIdx + 1) % State.channels.length;
-    this.tuneChannel(State.channels[nextIdx]);
+    const canais = this.canaisDoZap();
+    if (canais.length === 0) return;
+    const curIdx = State.currentChannel ? canais.findIndex((c) => c.id === State.currentChannel!.id) : -1;
+    const nextIdx = (curIdx + 1) % canais.length;
+    this.tuneChannel(canais[nextIdx]);
   }
 
   zapPrev() {
-    if (State.channels.length === 0) return;
-    const curIdx = State.currentChannel ? State.channels.findIndex((c) => c.id === State.currentChannel!.id) : 0;
-    const prevIdx = (curIdx - 1 + State.channels.length) % State.channels.length;
-    this.tuneChannel(State.channels[prevIdx]);
+    const canais = this.canaisDoZap();
+    if (canais.length === 0) return;
+    const curIdx = State.currentChannel ? canais.findIndex((c) => c.id === State.currentChannel!.id) : 0;
+    const prevIdx = (curIdx - 1 + canais.length) % canais.length;
+    this.tuneChannel(canais[prevIdx]);
+  }
+
+  /** CH+/CH− anda só pela lista escolhida (se o canal no ar for dela). */
+  private canaisDoZap() {
+    const daLista = separarCanais(State.channels).visiveis;
+    return daLista.some((c) => c.id === State.currentChannel?.id) ? daLista : State.channels;
   }
 
   private handleKeyDown(e: KeyboardEvent) {
@@ -470,7 +478,7 @@ export class LiveScreen {
       if (e.repeat) return;
       if (State.currentChannel) this.zapHud.show(State.currentChannel, State.currentVariantIndex);
       clearTimeout(this.segurarOk);
-      this.segurarOk = setTimeout(() => { this.segurarOk = null; this.abrirOpcoes(); }, 700);
+      this.segurarOk = setTimeout(() => { this.segurarOk = undefined; this.abrirOpcoes(); }, 700);
     } else if (key === 37) {
       // ESQUERDA -> Painel de canais
       e.preventDefault();

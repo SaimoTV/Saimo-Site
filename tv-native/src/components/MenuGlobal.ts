@@ -1,3 +1,4 @@
+import type { Json } from '../core/json';
 import { LOJA } from '../loja';
 /**
  * Menu Global do Topo do Saimo TV.
@@ -14,7 +15,7 @@ export class MenuGlobal {
   private element: HTMLElement;
   private clockElement: HTMLElement;
   private tabsContainer: HTMLElement;
-  private clockTimer: any = null;
+  private clockTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.element = document.createElement('header');
@@ -48,7 +49,7 @@ export class MenuGlobal {
   private renderTabs() {
     this.tabsContainer.innerHTML = '';
 
-    const todas: { id: MenuTab; label: string; icon: string; screen: any }[] = [
+    const todas: { id: MenuTab; label: string; icon: string; screen: Json }[] = [
       { id: 'buscar', label: 'Buscar', icon: 'search', screen: 'search' },
       { id: 'inicio', label: 'Início', icon: 'home', screen: 'home' },
       { id: 'ao_vivo', label: 'Ao vivo', icon: 'live_tv', screen: 'live' },

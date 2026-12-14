@@ -50,6 +50,7 @@ export function useCanais(): Channel[] {
     // A lista de servidores desligados vem antes do catálogo: chegando depois,
     // a tela mostraria por um instante canais que já não abrem.
     const cache = cachedChannels();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mostra o cache antes da rede
     if (cache) setRemotos({ link, lista: cache });
     const recarregar = () => {
       atualizarFontesDesativadas()
@@ -80,6 +81,7 @@ export function useCanais(): Channel[] {
     if (!link || !isAdultUnlocked) return;
     let vivo = true;
     const cache = cachedRestritos();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mostra o cache antes da rede
     if (cache.length) setRestritos({ link, lista: cache });
     void fetchRestritos().then((lista) => { if (vivo && lista) setRestritos({ link, lista }); });
     return () => { vivo = false; };

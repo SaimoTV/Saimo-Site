@@ -47,7 +47,7 @@ export function ControleParental() {
         <div className="ajustes-parental-form">
           <input type="password" inputMode="numeric" maxLength={4} placeholder={aberto === 'trocar' ? 'Senha atual' : 'Senha'}
             value={senha} autoFocus onChange={(e) => { setSenha(so4(e.target.value)); setAviso(''); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') (aberto === 'liberar' ? liberar() : trocar()); }} />
+            onKeyDown={(e) => { if (e.key === 'Enter') { if (aberto === 'liberar') liberar(); else trocar(); } }} />
           {aberto === 'trocar' && (
             <input type="password" inputMode="numeric" maxLength={4} placeholder="Senha nova"
               value={nova} onChange={(e) => { setNova(so4(e.target.value)); setAviso(''); }}

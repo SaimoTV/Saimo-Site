@@ -5,16 +5,16 @@
  */
 
 import { State } from '../core/State';
-import { Api, Channel, VODItem } from '../core/Api';
+import { Api, VODItem } from '../core/Api';
 import { Addons } from '../core/Addons';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
-import { Rail, CardModel } from '../components/Rail';
+import { Rail } from '../components/Rail';
 import { SpatialNav } from '../core/SpatialNav';
 import { buscarPessoas, creditosDe } from '../../../src/services/tmdbService';
 
 const RECENTES = 'saimo-buscas-recentes';
 const lerRecentes = (): string[] => {
-  try { const l = JSON.parse(localStorage.getItem(RECENTES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  try { const l = JSON.parse(localStorage.getItem(RECENTES) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 };
 
 function normBusca(s: string): string {
@@ -51,7 +51,7 @@ export class SearchScreen {
   private resultsContainer: HTMLElement;
 
   private currentQuery = '';
-  private debounceTimer: any = null;
+  private debounceTimer: ReturnType<typeof setTimeout> | undefined;
   private searchGen = 0;
 
   private channelsRail: Rail;
@@ -59,7 +59,7 @@ export class SearchScreen {
   private pessoasRail: Rail;
   private recentesRail: Rail;
   private pessoasGen = 0;
-  private pessoasTimer: any = null;
+  private pessoasTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.element = document.createElement('div');
@@ -191,7 +191,7 @@ export class SearchScreen {
   private guardarRecente(q: string) {
     if (q.length < 2) return;
     const nova = [q].concat(lerRecentes().filter((x) => x !== q)).slice(0, 8);
-    try { localStorage.setItem(RECENTES, JSON.stringify(nova)); } catch (e) { /* sem espaço */ }
+    try { localStorage.setItem(RECENTES, JSON.stringify(nova)); } catch { /* sem espaço */ }
   }
 
   /** Atores e diretores pelo nome: o que fizeram e existe no acervo (cruza pelo id do TMDB). */

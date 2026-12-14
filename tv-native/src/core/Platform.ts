@@ -35,12 +35,12 @@ export class Platform {
 
   static init() {
     const ua = navigator.userAgent;
-    if (typeof (window as any).tizen !== 'undefined' || ua.includes('Tizen')) {
+    if (typeof window.tizen !== 'undefined' || ua.includes('Tizen')) {
       this.brand = 'tizen';
       this.isTizen = true;
     } else if (
-      typeof (window as any).webOS !== 'undefined' ||
-      typeof (window as any).PalmSystem !== 'undefined' ||
+      typeof window.webOS !== 'undefined' ||
+      typeof window.PalmSystem !== 'undefined' ||
       ua.includes('Web0S') ||
       ua.includes('webOS')
     ) {
@@ -87,7 +87,7 @@ export class Platform {
   }
 
   private static registerTizenKeys() {
-    const tizen = (window as any).tizen;
+    const tizen = window.tizen;
     if (!tizen || !tizen.tvinputdevice) return;
     // Uma a uma: se a TV não conhece um nome, só ele é ignorado (o lote inteiro
     // falhava e levava junto as teclas coloridas e os números).
@@ -101,7 +101,7 @@ export class Platform {
     ];
     let ok = 0;
     for (let i = 0; i < teclas.length; i++) {
-      try { tizen.tvinputdevice.registerKey(teclas[i]); ok++; } catch (e) { /* nome desconhecido nesta TV */ }
+      try { tizen.tvinputdevice.registerKey(teclas[i]); ok++; } catch { /* nome desconhecido nesta TV */ }
     }
     console.info(`[SaimoTV] Teclas registradas no Tizen: ${ok} de ${teclas.length}.`);
   }
@@ -134,9 +134,9 @@ export class Platform {
    * webOSTV.js chama). Sem ele, fecha o app.
    */
   static voltarParaInicioDaTv() {
-    const palm = (window as any).PalmSystem;
+    const palm = window.PalmSystem;
     if (palm && typeof palm.platformBack === 'function') {
-      try { palm.platformBack(); return; } catch (e) { /* cai no fechar */ }
+      try { palm.platformBack(); return; } catch { /* cai no fechar */ }
     }
     this.exitApp();
   }
@@ -144,14 +144,14 @@ export class Platform {
   static exitApp() {
     if (this.isTizen) {
       try {
-        (window as any).tizen.application.getCurrentApplication().exit();
-      } catch (e) {
+        window.tizen.application.getCurrentApplication().exit();
+      } catch {
         window.close();
       }
     } else if (this.isWebOS) {
       try {
         window.close();
-      } catch (e) {
+      } catch {
         console.log('webOS exit');
       }
     } else {

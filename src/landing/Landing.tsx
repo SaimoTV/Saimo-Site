@@ -361,9 +361,9 @@ function Faixa() {
 /* ───────────────────────────── manifesto ───────────────────────────── */
 
 function Pilar({ icone, titulo, texto, n }: { icone: string; titulo: string; texto: string; n: number }) {
-  const tilt = useTilt<HTMLDivElement>(8);
+  const { ref, onPointerMove, onPointerLeave } = useTilt<HTMLDivElement>(8);
   return (
-    <div className={`pilar tilt rv d${n}`} ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
+    <div className={`pilar tilt rv d${n}`} ref={ref} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
       <div className="pilar-icone"><Icone nome={icone} tamanho={28} /></div>
       <h3>{titulo}</h3>
       <p>{texto}</p>

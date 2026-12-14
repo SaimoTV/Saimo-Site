@@ -308,7 +308,7 @@ export function buildQrMatrix(text: string): number[][] | null {
           if (reserved[row][cc]) continue;
           const rawBit = bitIdx < totalBits.length ? totalBits[bitIdx] : 0;
           bitIdx++;
-          let inv = false;
+          let inv: boolean;
           if (mask === 0) inv = (row + cc) % 2 === 0;
           else if (mask === 1) inv = row % 2 === 0;
           else if (mask === 2) inv = cc % 3 === 0;

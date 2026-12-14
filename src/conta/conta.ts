@@ -11,6 +11,7 @@
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
  */
+import type { Json } from '../types/json';
 import { MAX_PERFIS, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
@@ -21,7 +22,7 @@ const CHAVE = 'saimo-conta-v1';
 /** Conferência periódica com a página aberta (abrir e voltar à aba já sincronizam na hora). */
 const PERIODICO = 15 * 60 * 1000;
 
-type Obj = Record<string, any>;
+type Obj = Record<string, Json>;
 
 export interface DadosDoPerfil {
   progresso: Obj[]; favTitulos: Obj[]; favCanais: string[];
@@ -82,7 +83,7 @@ function mudar(parcial: Partial<EstadoConta>): void {
 
 export class ErroConta extends Error {}
 
-async function api(metodo: string, rota: string, corpo?: unknown, token: string | null = estado.token): Promise<any> {
+async function api(metodo: string, rota: string, corpo?: unknown, token: string | null = estado.token): Promise<Json> {
   let r: Response;
   try {
     r = await fetch(CONTA_API + rota, {

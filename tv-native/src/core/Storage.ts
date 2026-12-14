@@ -4,6 +4,7 @@
  * canais/filmes favoritos e histórico.
  */
 
+import type { Json } from './json';
 import { chaveTitulo, gravarRegistro, lerRegistro } from '../../../src/conta/remocoes';
 import { idAtivo } from '../../../src/perfis/perfis';
 
@@ -99,7 +100,7 @@ export class Storage {
       const mapa = JSON.parse(localStorage.getItem(this.FONTE_CANAL_KEY) || '{}');
       const n = mapa[canal];
       return typeof n === 'number' && n >= 0 ? n : 0;
-    } catch (e) {
+    } catch {
       return 0;
     }
   }
@@ -110,7 +111,7 @@ export class Storage {
       if (mapa[canal] === indice) return;
       mapa[canal] = indice;
       localStorage.setItem(this.FONTE_CANAL_KEY, JSON.stringify(mapa));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   // O último canal é de cada perfil (o resto dos ajustes vale para o aparelho todo).
@@ -139,12 +140,12 @@ export class Storage {
           if (data) localStorage.setItem(this.PREFS_KEY, JSON.stringify({ ...JSON.parse(data), pularAutomatico: false }));
         }
       }
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     try {
       const ultimo = localStorage.getItem(this.ULTIMO_CANAL_KEY);
       if (ultimo !== null) prefs.ultimoCanal = ultimo;
       else if (localStorage.getItem('saimo-perfil-ativo') && localStorage.getItem('saimo-perfil-ativo') !== 'principal') prefs.ultimoCanal = '';
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return prefs;
   }
 
@@ -154,7 +155,7 @@ export class Storage {
       const current = this.getPrefs();
       const updated = { ...current, ...prefs };
       localStorage.setItem(this.PREFS_KEY, JSON.stringify(updated));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   // Progresso de Filmes e Episódios (Continuar Assistindo)
@@ -167,7 +168,7 @@ export class Storage {
     try {
       const data = localStorage.getItem(this.PROGRESS_KEY);
       if (data) return JSON.parse(data);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return {};
   }
 
@@ -182,7 +183,7 @@ export class Storage {
     try {
       const data = localStorage.getItem(this.ASSISTIDOS_KEY);
       if (data) return new Set(JSON.parse(data));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return new Set();
   }
 
@@ -196,7 +197,7 @@ export class Storage {
       if (todos.has(chave)) return;
       todos.add(chave);
       localStorage.setItem(this.ASSISTIDOS_KEY, JSON.stringify([...todos]));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   static saveProgress(prog: VODProgress) {
@@ -220,7 +221,7 @@ export class Storage {
         ...prog,
       };
       localStorage.setItem(this.PROGRESS_KEY, JSON.stringify(all));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   static removeProgress(title: string) {
@@ -234,7 +235,7 @@ export class Storage {
       }
       delete all[title];
       localStorage.setItem(this.PROGRESS_KEY, JSON.stringify(all));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
   // Favoritos
@@ -242,7 +243,7 @@ export class Storage {
     try {
       const data = localStorage.getItem(this.FAV_CHANNELS_KEY);
       if (data) return new Set(JSON.parse(data));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return new Set();
   }
 
@@ -263,7 +264,7 @@ export class Storage {
     try {
       const data = localStorage.getItem(this.FAV_VOD_KEY);
       if (data) return new Set(JSON.parse(data));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return new Set();
   }
 
@@ -303,32 +304,32 @@ export class Storage {
   }
 
   // Cache instantâneo para Boot Zero-Delay
-  static getCachedDestaques(): any[] | null {
+  static getCachedDestaques(): Json[] | null {
     try {
       const data = localStorage.getItem(this.CACHED_DESTAQUES_KEY);
       if (data) return JSON.parse(data);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return null;
   }
 
-  static setCachedDestaques(destaques: any[]) {
+  static setCachedDestaques(destaques: Json[]) {
     try {
       localStorage.setItem(this.CACHED_DESTAQUES_KEY, JSON.stringify(destaques));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 
-  static getCachedChannels(): any[] | null {
+  static getCachedChannels(): Json[] | null {
     try {
       const data = localStorage.getItem(this.CACHED_CHANNELS_KEY);
       if (data) return JSON.parse(data);
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
     return null;
   }
 
-  static setCachedChannels(channels: any[]) {
+  static setCachedChannels(channels: Json[]) {
     try {
       const slice = channels.slice(0, 100);
       localStorage.setItem(this.CACHED_CHANNELS_KEY, JSON.stringify(slice));
-    } catch (e) {}
+    } catch { /* melhor esforço: segue sem */ }
   }
 }

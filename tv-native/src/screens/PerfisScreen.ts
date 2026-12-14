@@ -208,7 +208,7 @@ export class PerfisScreen {
     this.element.querySelectorAll<HTMLInputElement>('input').forEach((c) => {
       c.addEventListener('click', () => window.setTimeout(() => {
         c.focus();
-        try { const n = c.value.length; c.setSelectionRange(n, n); } catch (e) { /* sem seleção */ }
+        try { const n = c.value.length; c.setSelectionRange(n, n); } catch { /* sem seleção */ }
       }, 30));
     });
     this.element.querySelectorAll<HTMLElement>('.tv-perfil-opcao').forEach((el) => {

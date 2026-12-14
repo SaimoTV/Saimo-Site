@@ -21,6 +21,8 @@
  * é não pedir nada enquanto ela está ativa.
  */
 
+import type { Json } from '../types/json';
+
 const EVENTO = 'saimo-extensao-bloqueada';
 
 let detectada: string | null = null;
@@ -76,7 +78,7 @@ function nativa(fn: unknown): boolean {
 
 /** Nome da função do navegador trocada por uma extensão, ou null. */
 function ganchoDeCaptura(): string | null {
-  const w = window as unknown as Record<string, any>;
+  const w = window as unknown as Record<string, Json>;
   const midia = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
   const alvos: Array<[string, unknown]> = [
     ['fetch', w.fetch],
