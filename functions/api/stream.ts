@@ -28,7 +28,7 @@ async function buscarRedeFlix(tmdbId: string, isSerie: boolean, season: string, 
   const relPath = isSerie
     ? `/serie/${tmdbId}/${season}/${episode}`
     : `/filme/${tmdbId}`;
-  const servidores = versao === 'leg' ? ['legendado', 'default'] : ['default', 'legendado'];
+  const servidores = versao === 'leg' ? ['legendado'] : ['default', 'legendado'];
   const baseHeaders: Record<string, string> = {
     'User-Agent': AGENTE,
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -1127,18 +1127,8 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
     const validos = ordenados.filter(
       st => !SERVIDORES_MORTOS.some(h => st.url!.includes(h)) && !st.url!.includes('nixplay.lat'),
     );
+    // Pedido legendado não cai para a cópia dublada.
     if (validos.length === 0) {
-      // Fallback para Nixplay dublado se o pedido foi legendado mas não havia cópia legendada em nenhum servidor
-      if (/^\d+$/.test(cleanId) && versao === 'leg') {
-        const nixDubFallback = isSerie
-          ? `${NIXPLAY_BASE}/series/${NIXPLAY_USER}/${NIXPLAY_PASS}/${cleanId}/${season}/${episode}.mp4`
-          : `${NIXPLAY_BASE}/movie/${NIXPLAY_USER}/${NIXPLAY_PASS}/${cleanId}.mp4`;
-        const dubDisponivel = await testarNixplay(nixDubFallback);
-        if (dubDisponivel) {
-          escolhido = nixDubFallback;
-        }
-      }
-
       if (!escolhido) {
         // Provedor limitando não quer dizer que o título não existe: quem audita o
         // acervo precisa distinguir, senão filme bom sai do app.
@@ -1152,15 +1142,12 @@ export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async (
         });
       }
     }
-    // Sem fonte válida, `escolhido` já é a cópia dublada da Nixplay.
-    if (validos.length) {
-      let candidato = normalizar(validos[0].url!);
-      if (candidato.includes('froststream.cloutteam.com')) {
-        const d = await desmascararFrost(candidato);
-        if (d) candidato = d;
-      }
-      escolhido = candidato;
+    let candidato = normalizar(validos[0].url!);
+    if (candidato.includes('froststream.cloutteam.com')) {
+      const d = await desmascararFrost(candidato);
+      if (d) candidato = d;
     }
+    escolhido = candidato;
     ehFallback = true;
   }
 

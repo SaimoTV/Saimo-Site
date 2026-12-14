@@ -664,6 +664,86 @@ body:has(.landing) nav.navegacao-mobile, body:has(.legal) nav.navegacao-mobile {
 .comunidade-cartao.grande strong { font-size: 19px; }
 .comunidade-texto { max-width: 760px; color: var(--suave, rgba(255,255,255,0.75)); font-size: 17px; line-height: 1.6; }
 
+/* ── Banner de Destaque - Novo Discord ── */
+.banner-discord-aviso {
+  background: linear-gradient(90deg, #5865F2, #7289da 50%, #4752c4);
+  color: #ffffff;
+  padding: 10px 18px;
+  position: relative;
+  z-index: 60;
+  box-shadow: 0 4px 18px rgba(88, 101, 242, 0.45);
+  font-size: 14px;
+}
+.banner-discord-conteudo {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  text-align: center;
+}
+.banner-discord-selo {
+  background: #ffffff;
+  color: #5865F2;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+}
+.banner-discord-texto {
+  font-weight: 500;
+  color: #f1f3f9;
+}
+.banner-discord-botao {
+  background: #ffffff !important;
+  color: #1e1f22 !important;
+  font-weight: 800 !important;
+  padding: 6px 16px !important;
+  border-radius: 999px !important;
+  text-decoration: none !important;
+  font-size: 13.5px !important;
+  line-height: 1.2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform 0.2s, box-shadow 0.2s, background 0.2s !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+}
+.banner-discord-botao:hover {
+  transform: translateY(-1px) scale(1.04) !important;
+  background: #f2f3f5 !important;
+  color: #000000 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+.tag-discord-novo {
+  background: #5865F2;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 10px rgba(88, 101, 242, 0.6);
+  display: inline-block;
+  vertical-align: middle;
+}
+.comunidade-cartao.destaque-novo {
+  border: 1px solid rgba(88, 101, 242, 0.9) !important;
+  box-shadow: 0 0 22px rgba(88, 101, 242, 0.35);
+  animation: pulsoDiscord 3s infinite ease-in-out;
+}
+@keyframes pulsoDiscord {
+  0%, 100% { box-shadow: 0 0 16px rgba(88, 101, 242, 0.3); }
+  50% { box-shadow: 0 0 28px rgba(88, 101, 242, 0.65); }
+}
+
 /* ── Celular: o topo da página cabe na tela e o cabeçalho aparece ──
    - A coluna do herói não pode crescer com o conteúdo (1fr tem mínimo "auto"):
      o bloco de números ao vivo herdava o width:max-content do selo .ao-vivo e

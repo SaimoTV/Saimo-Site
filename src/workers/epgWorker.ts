@@ -62,15 +62,29 @@ interface GuiaCentral {
 }
 
 async function carregarCentral(url: string | undefined): Promise<GuiaCentral | null> {
-  if (!url) return null;
-  try {
-    const r = await fetch(url);
-    if (!r.ok) return null;
-    const d = await r.json() as GuiaCentral;
-    return d && d.g && d.m ? d : null;
-  } catch {
-    return null;
+  const tentar = async (alvo: string | undefined): Promise<GuiaCentral | null> => {
+    if (!alvo) return null;
+    try {
+      const r = await fetch(alvo);
+      if (!r.ok) return null;
+      const d = await r.json() as GuiaCentral;
+      return d && d.g && d.m && (Object.keys(d.g).length > 0 || Object.keys(d.m).length > 0) ? d : null;
+    } catch {
+      return null;
+    }
+  };
+
+  let central = await tentar(url);
+  if (!central && url && url.includes('epg.json')) {
+    central = await tentar(url.replace(/epg\.json(\?.*)?$/i, 'epg-leve.json$1'));
   }
+  if (!central) {
+    central = (await tentar('https://canais-saimo.pages.dev/epg.json'))
+      ?? (await tentar('https://canais-saimo.pages.dev/epg-leve.json'))
+      ?? (await tentar('https://saimo-canais.pages.dev/epg.json'))
+      ?? (await tentar('https://saimo-canais.pages.dev/epg-leve.json'));
+  }
+  return central;
 }
 
 function doCentral(lista: [number, number, string, string?][] | undefined, deSinopse: boolean): WorkerProgramme[] {

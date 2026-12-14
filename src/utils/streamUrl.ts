@@ -19,8 +19,9 @@ export function isDash(url: string): boolean {
 }
 
 export function isHls(url: string): boolean {
-  const path = url.toLowerCase().split('?')[0];
-  return path.includes('.m3u8') || path.endsWith('.txt');
+  const lower = url.toLowerCase();
+  const path = lower.split('?')[0];
+  return lower.includes('.m3u8') || lower.includes('/api/play/') || path.endsWith('.txt');
 }
 
 /** Fluxo MPEG-TS cru, servido sem playlist. */

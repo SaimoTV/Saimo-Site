@@ -27,8 +27,8 @@ interface Liga {
 }
 
 const LIGAS: Liga[] = [
-  { caminho: 'soccer/bra.1', duracao: 120, sempre: ['premiere-clubes', 'premiere-2'] },
-  { caminho: 'soccer/bra.2', duracao: 120, sempre: ['premiere-clubes', 'premiere-2'] },
+  { caminho: 'soccer/bra.1', duracao: 120 },
+  { caminho: 'soccer/bra.2', duracao: 120 },
   { caminho: 'soccer/bra.copa_do_brazil', duracao: 120 },
   { caminho: 'soccer/conmebol.libertadores', duracao: 120 },
   { caminho: 'soccer/conmebol.sudamericana', duracao: 120 },
@@ -55,11 +55,11 @@ const LIGAS: Liga[] = [
 
 /** Canais esportivos com grade no meuguia.tv (`m`): código → slugs exatos do catálogo. */
 const GRADES_M: [string, string[]][] = [
-  ['GRD', ['globo-sp', 'globo-rj', 'globo']],
+  ['GRD', ['globo-rj']],
   ['SPO', ['sportv']],
   ['SP2', ['sportv-2']],
   ['SP3', ['sportv-3']],
-  ['121', ['premiere-clubes', 'premiere']],
+  ['121', ['premiere-clubes']],
   ['ESP', ['espn']],
   ['ES2', ['espn-2']],
   ['ES3', ['espn-3']],
@@ -70,20 +70,22 @@ const GRADES_M: [string, string[]][] = [
   ['TNT', ['tnt']],
   ['SPA', ['space']],
   ['RTV', ['redetv']],
-  ['REC', ['record-sp', 'record-rj', 'record']],
-  ['SBT', ['sbt-sp', 'sbt-rj', 'sbt']],
+  ['REC', ['record-sp', 'record']],
+  ['SBT', ['sbt-sp', 'sbt']],
   ['135', ['combate']],
 ];
 
 /** Canais extras vindos do guiadetv.com (`g`) no epg-esportes.json: chave → slugs exatos. */
 const GRADES_G: [string, string[]][] = [
   ['espn-6', ['espn-6']],
+  ['premiere-fc', ['premiere-clubes']],
   ['premiere-2', ['premiere-2']],
   ['premiere-3', ['premiere-3']],
   ['premiere-4', ['premiere-4']],
   ['premiere-5', ['premiere-5']],
   ['premiere-6', ['premiere-6']],
   ['premiere-7', ['premiere-7']],
+  ['premiere-8', ['premiere-8']],
   ['sportynet', ['sportynet']],
   ['nsports', ['n-sports']],
 ];
@@ -105,7 +107,10 @@ function sem(acentos: string): string {
 const GENERICAS = new Set([
   'club', 'clube', 'futebol', 'football', 'sport', 'sports', 'esporte', 'esportes', 'sporting',
   'atletico', 'athletic', 'united', 'city', 'real', 'deportivo', 'calcio', 'associacao',
-  'regatas', 'saint', 'santa', 'sociedade', 'esportiva', 'recreativo', 'fc', 'sc', 'ec', 'ac', 'cf', 'cd',
+  'regatas', 'saint', 'santa', 'santo', 'sao', 'sociedade', 'esportiva', 'recreativo',
+  'fc', 'sc', 'ec', 'ac', 'cf', 'cd', 'afc', 'rc', 'ud', 'sd', 'sv', 'bv', 'fk', 'sk',
+  'north', 'south', 'east', 'west', 'state', 'san', 'los', 'new', 'red', 'bull',
+  'inter', 'america', 'nacional', 'central', 'racing', 'union',
 ]);
 
 const APELIDOS_TIME: Record<string, string[]> = {
@@ -145,7 +150,7 @@ function palavrasDoTime(nomes: (string | undefined)[]): TermosTime {
 /** Título de transmissão ao vivo, não reprise, resumo nem chamada futura. */
 function aoVivo(titulo: string): boolean {
   const t = sem(titulo);
-  if (/^(vt|reprise|compacto|hoje a partir|dia \d|pre[- ]?jogo)\b/.test(t)) return false;
+  if (/^(vt|reprise|compacto|hoje a partir|dia \d|pre[- ]?jogo|pre[- ]?hora|aquecimento)\b/.test(t)) return false;
   return !/(melhores momentos|highlights|reprise|compacto|gols da rodada|resenha|mesa[- ]redonda)/.test(t);
 }
 
@@ -258,81 +263,160 @@ interface EventoSaida {
 }
 
 const SLUGS_REDEFLIX: Record<string, string[]> = {
-  cazetv: ['cazetv', 'cazetv-1', 'cazetv-2', 'cazetv-3', 'cazetv-4'],
+  cazetv: ['cazetv'],
+  caze1: ['cazetv'],
+  'cazetv-1': ['cazetv'],
+  caze2: ['cazetv-2'],
+  'cazetv-2': ['cazetv-2'],
+  caze3: ['cazetv-3'],
+  'cazetv-3': ['cazetv-3'],
+  caze4: ['cazetv-4'],
+  'cazetv-4': ['cazetv-4'],
+  caze5: ['cazetv-5'],
+  'cazetv-5': ['cazetv-5'],
+  caze6: ['cazetv-6'],
+  'cazetv-6': ['cazetv-6'],
   'espn-1': ['espn'],
   espn1: ['espn'],
   espn: ['espn'],
+  espn2: ['espn-2'],
   'espn-2': ['espn-2'],
+  espn3: ['espn-3'],
   'espn-3': ['espn-3'],
+  espn4: ['espn-4'],
   'espn-4': ['espn-4'],
+  espn5: ['espn-5'],
   'espn-5': ['espn-5'],
+  espn6: ['espn-6'],
   'espn-6': ['espn-6'],
-  'canal-goat': ['canal-goat-jogo-1', 'canal-goat'],
-  redetv: ['redetv', 'rede-tv'],
-  'redetv+': ['redetv', 'rede-tv'],
-  'premiere-1': ['premiere-clubes', 'premiere'],
-  premiere: ['premiere-clubes', 'premiere'],
-  'premiere-clubes': ['premiere-clubes', 'premiere'],
+  'canal-goat': ['canal-goat'],
+  canalgoat: ['canal-goat'],
+  goat: ['canal-goat'],
+  'youtube-canal-goat': ['canal-goat'],
+  redetv: ['redetv'],
+  'redetv+': ['redetv'],
+  'premiere-1': ['premiere-clubes'],
+  premiere: ['premiere-clubes'],
+  'premiere-clubes': ['premiere-clubes'],
+  premiere2: ['premiere-2'],
   'premiere-2': ['premiere-2'],
+  premiere3: ['premiere-3'],
   'premiere-3': ['premiere-3'],
+  premiere4: ['premiere-4'],
   'premiere-4': ['premiere-4'],
+  premiere5: ['premiere-5'],
   'premiere-5': ['premiere-5'],
+  premiere6: ['premiere-6'],
   'premiere-6': ['premiere-6'],
+  premiere7: ['premiere-7'],
   'premiere-7': ['premiere-7'],
+  premiere8: ['premiere-8'],
   'premiere-8': ['premiere-8'],
-  'globo-sp': ['globo-sp', 'globo'],
-  globo: ['globo-sp', 'globo'],
+  'globo-sp': ['globo-sp'],
+  globosp: ['globo-sp'],
+  globo: ['globo-sp'],
   'globo-rj': ['globo-rj'],
-  'record-sp': ['record-sp', 'record'],
+  globorj: ['globo-rj'],
+  'globo-mg': ['globo-mg'],
+  'globo-rs': ['globo-rs'],
+  'globo-pe': ['globo-pe'],
+  'globo-bahia-salvador': ['globo-bahia-salvador'],
+  'record-sp': ['record-sp'],
+  recordsp: ['record-sp'],
   record: ['record-sp', 'record'],
   'record-rj': ['record-rj'],
-  'sbt-sp': ['sbt-sp', 'sbt'],
+  'sbt-sp': ['sbt-sp'],
+  sbtsp: ['sbt-sp'],
   sbt: ['sbt-sp', 'sbt'],
   'sbt-rj': ['sbt-rj'],
-  'band-sp': ['band-sp', 'band'],
+  'band-sp': ['band-sp'],
+  bandsp: ['band-sp'],
   band: ['band-sp', 'band'],
   'band-rj': ['band-rj'],
-  'band-sports': ['band-sports-hd', 'band-sports'],
-  xsports: ['x-sports', 'xsports'],
-  'x-sports': ['x-sports', 'xsports'],
+  'band-sports': ['band-sports'],
+  bandsports: ['band-sports'],
+  bandsport: ['band-sports'],
+  xsports: ['x-sports'],
+  'x-sports': ['x-sports'],
   sportv: ['sportv'],
+  sportv2: ['sportv-2'],
   'sportv-2': ['sportv-2'],
+  sportv3: ['sportv-3'],
   'sportv-3': ['sportv-3'],
-  sportynet: ['sportynet', 'sportynet-1'],
+  sportynet: ['sportynet'],
+  sportynetplus1: ['sportynet'],
+  sportynetplus2: ['sportynet-2'],
+  'sportynet-2': ['sportynet-2'],
+  sportynetplus3: ['sportynet-3'],
+  'sportynet-3': ['sportynet-3'],
+  'youtube-sportynet': ['sportynet'],
   nsports: ['n-sports'],
   'n-sports': ['n-sports'],
+  getv: ['ge-tv'],
+  'ge-tv': ['ge-tv'],
   tnt: ['tnt'],
   space: ['space'],
   combate: ['combate'],
-  paramount: ['paramount-plus-1', 'paramount-jogo-1', 'paramount-jogo-2', 'paramount-jogo-3', 'paramount-4'],
-  'paramount+': ['paramount-plus-1', 'paramount-jogo-1', 'paramount-jogo-2', 'paramount-jogo-3', 'paramount-4'],
-  disney: ['disney-plus-1', 'disney-01', 'disney-02', 'disney-03'],
-  'disney+': ['disney-plus-1', 'disney-01', 'disney-02', 'disney-03'],
-  'amazon-prime': ['amazon-prime-video-01', 'amazon-prime-video-02'],
-  'prime-video': ['amazon-prime-video-01', 'amazon-prime-video-02'],
-  max: ['max', 'max-01', 'max-02', 'max-03'],
-  'hbo-max': ['max', 'max-01', 'max-02', 'max-03'],
+  'ufc-fight-pass': ['ufc-fight-pass'],
+  ufcfightpass: ['ufc-fight-pass'],
+  dazn: ['dazn'],
+  paramount: ['paramount-jogo-1'],
+  'paramount+': ['paramount-jogo-1'],
+  paramountplus: ['paramount-jogo-1'],
+  'paramount-jogo-1': ['paramount-jogo-1'],
+  paramountplus2: ['paramount-jogo-2'],
+  'paramount-jogo-2': ['paramount-jogo-2'],
+  'paramount-03': ['paramount-03'],
+  'paramount-4': ['paramount-4'],
+  disney: ['disney-01'],
+  'disney+': ['disney-01'],
+  disneyplus1: ['disney-01'],
+  'disney-01': ['disney-01'],
+  disneyplus2: ['disney-02'],
+  'disney-02': ['disney-02'],
+  'disney-03': ['disney-03'],
+  'disney-04': ['disney-04'],
+  'disney-05': ['disney-05'],
+  'disney-06': ['disney-06'],
+  'disney-07': ['disney-07'],
+  'disney-08': ['disney-08'],
+  'amazon-prime': ['amazon-prime-video-01'],
+  'prime-video': ['amazon-prime-video-01'],
+  primevideo: ['amazon-prime-video-01'],
+  'amazon-prime-video-01': ['amazon-prime-video-01'],
+  primevideo2: ['amazon-prime-video-02'],
+  'amazon-prime-video-02': ['amazon-prime-video-02'],
+  'amazon-prime-video-03': ['amazon-prime-video-03'],
+  'amazon-prime-video-04': ['amazon-prime-video-04'],
+  'amazon-prime-video-05': ['amazon-prime-video-05'],
+  max: ['max'],
+  'hbo-max': ['max'],
+  max1: ['max'],
+  'max-01': ['max'],
+  max2: ['max-02'],
+  'max-02': ['max-02'],
+  max3: ['max-03'],
+  'max-03': ['max-03'],
+  'max-04': ['max-04'],
+  'max-05': ['max-05'],
+  'max-06': ['max-06'],
 };
 
 function slugsCanalRedeFlix(ch: RedeFlixCanal): string[] {
-  const candidatos: string[] = [];
   const embedSlug = (ch.embed ?? '').split('/').filter(Boolean).pop()?.toLowerCase() ?? '';
+  if (embedSlug) return [...(SLUGS_REDEFLIX[embedSlug] ?? [embedSlug])];
   const nomeSlug = sem(ch.name ?? '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  for (const chave of [embedSlug, nomeSlug]) {
-    if (!chave) continue;
-    for (const s of SLUGS_REDEFLIX[chave] ?? [chave]) {
-      if (!candidatos.includes(s)) candidatos.push(s);
-    }
-  }
-  return candidatos;
+  if (!nomeSlug) return [];
+  return [...(SLUGS_REDEFLIX[nomeSlug] ?? [nomeSlug])];
 }
 
 async function jogosRedeFlix(agora: number): Promise<EventoSaida[]> {
   let raw: { games?: RedeFlixJogo[] } | null = null;
+  // Prioriza o agregador unificado (365Scores + EmbedTV + RedeFlix) hospedado no Pages
   for (const url of [
-    'http://redeflixapi.click/list-games-ids.json',
-    'https://redeflixapi.click/list-games-ids.json',
     'https://canais-saimo.pages.dev/eventos-redeflix.json',
+    'https://saimo-canais.pages.dev/eventos-redeflix.json',
+    'https://redeflixapi.cfd/list-games-ids.json',
   ]) {
     try {
       const ctrl = new AbortController();
@@ -464,7 +548,9 @@ function mesmoJogo(a: EventoSaida, b: EventoSaida): boolean {
   const f = sem(a.teams.away.name).replace(/[^a-z0-9]+/g, ' ').trim();
   const h2 = sem(b.teams.home.name).replace(/[^a-z0-9]+/g, ' ').trim();
   const f2 = sem(b.teams.away.name).replace(/[^a-z0-9]+/g, ' ').trim();
-  const direto = (casouTime(h, b._casa) && casouTime(f, b._fora)) || (casouTime(h2, a._casa) && casouTime(f2, a._fora));
+  const casaBate = casouTime(h, b._casa) || casouTime(h2, a._casa);
+  const foraBate = casouTime(f, b._fora) || casouTime(f2, a._fora);
+  const direto = casaBate && foraBate;
   const invertido = (casouTime(h, b._fora) && casouTime(f, b._casa)) || (casouTime(h2, a._fora) && casouTime(f2, a._casa));
   return direto || invertido;
 }
@@ -524,10 +610,10 @@ async function montarAgenda(): Promise<Response> {
   });
 
   for (const e of espnJogos) {
-    if (!final.some(j => mesmoJogo(j, e))) final.push(e);
+    if (e.players.length > 0 && !final.some(j => mesmoJogo(j, e))) final.push(e);
   }
 
-  const limpos = final.map(({ _inicio, _casa, _fora, ...rest }) => rest);
+  const limpos = final.filter(j => j.players.length > 0).map(({ _inicio, _casa, _fora, ...rest }) => rest);
   limpos.sort((a, b) => a.time_start.localeCompare(b.time_start));
   return new Response(JSON.stringify(limpos), {
     headers: {

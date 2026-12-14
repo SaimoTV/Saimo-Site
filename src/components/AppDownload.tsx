@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { buscarVersao, type Plataforma, type Versao } from '../services/versao';
+import {
+  buscarAtualizacoes,
+  formatarDataCalVer,
+  tempoRelativo,
+  type Atualizacao,
+} from '../services/atualizacoes';
 import { descreverAparelho } from '../services/telemetria';
 import { BarraTopo } from './BarraTopo';
+import { ModalAtualizacoes } from './ModalAtualizacoes';
 import './AppDownload.css';
 
 /**
@@ -303,6 +310,8 @@ export function AppDownload() {
   const [lancamento, setLancamento] = useState<Versao | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'pronto' | 'erro'>('carregando');
   const [tentativa, setTentativa] = useState(0);
+  const [atualizacoes, setAtualizacoes] = useState<Atualizacao[]>([]);
+  const [historicoAberto, setHistoricoAberto] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -316,12 +325,28 @@ export function AppDownload() {
     return () => { vivo = false; };
   }, [tentativa]);
 
+  useEffect(() => {
+    let vivo = true;
+    buscarAtualizacoes((lista) => {
+      if (vivo && lista.length > 0) setAtualizacoes(lista);
+    }).then((lista) => {
+      if (vivo && lista.length > 0) setAtualizacoes(lista);
+    });
+    return () => { vivo = false; };
+  }, []);
+
+  const ultima = atualizacoes[0] ?? null;
+  const relativoUltima = ultima ? tempoRelativo(ultima.publicadoEm) : '';
+
   const app = APPS.find(a => a.id === aba)!;
   const linkCurto = `${window.location.host}${app.atalho}`;
   const plataforma = app.id === 'linux' && linuxArm() ? 'linux-arm64' : PLATAFORMA[app.id];
   const arquivo = plataforma ? lancamento?.arquivos[plataforma] : undefined;
+  const calverAtual =
+    ultima && (!lancamento || ultima.versao === lancamento.versao) ? ultima.calver : '';
   const detalhes = [
-    lancamento ? `Versão ${lancamento.versao}` : '',
+    calverAtual,
+    lancamento ? `v${lancamento.versao}` : '',
     megas(arquivo?.bytes),
   ].filter(Boolean).join(' · ');
 
@@ -347,6 +372,31 @@ export function AppDownload() {
           <h1>Baixe o Saimo<span>TV</span></h1>
           <p>Grátis e sem cadastro. Escolha onde vai assistir.</p>
           <p className="download-detected">Você está em: <strong>{deteccao.aparelho}</strong></p>
+          {ultima && (
+            <div className="release-pill-wrap">
+              <button
+                type="button"
+                className="release-pill"
+                onClick={() => setHistoricoAberto(true)}
+                data-focusable="true"
+                data-focus-key="download-changelog"
+              >
+                <span className="release-pill-dot" aria-hidden="true" />
+                <span className="release-pill-calver">{ultima.calver}</span>
+                <span className="release-pill-data">
+                  {formatarDataCalVer(ultima.data)}
+                  {relativoUltima && <span className="release-pill-rel"> · {relativoUltima}</span>}
+                </span>
+                <span className="release-pill-sep" aria-hidden="true" />
+                <span className="release-pill-cta">
+                  O que mudou
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+          )}
           {deteccao.aviso && <p className="download-aviso">{deteccao.aviso}</p>}
         </section>
 
@@ -410,7 +460,24 @@ export function AppDownload() {
               <span>{estado === 'carregando' ? 'Carregando…' : 'Não consegui buscar o download. Tentar novamente'}</span>
             </button>
           )}
-          {!app.emBreve && detalhes && <p className="download-meta">{detalhes}</p>}
+          {!app.emBreve && detalhes && (
+            <p className="download-meta">
+              <span>{detalhes}</span>
+              {ultima && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="download-meta-link"
+                    onClick={() => setHistoricoAberto(true)}
+                    data-focusable="true"
+                  >
+                    Ver novidades
+                  </button>
+                </>
+              )}
+            </p>
+          )}
 
           {!app.emBreve && <p className="download-short">
             {app.id === 'tvbox' ? 'No Downloader, digite:' : 'Para baixar em outro aparelho, abra:'} <code>{linkCurto}</code>
@@ -488,6 +555,9 @@ export function AppDownload() {
           </div>
         </section>
       </main>
+      {historicoAberto && atualizacoes.length > 0 && (
+        <ModalAtualizacoes lista={atualizacoes} aoFechar={() => setHistoricoAberto(false)} />
+      )}
     </div>
   );
 }
