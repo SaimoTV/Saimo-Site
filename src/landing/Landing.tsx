@@ -1205,7 +1205,7 @@ const APARELHOS: Aparelho[] = [
   { id: 'win', nome: 'Windows', icone: 'laptop', detalhe: 'App de verdade para Windows 10 e 11, não é o site numa janela: o vídeo roda no próprio PC, com multi tela, janelinha e o som no celular.', estado: 'disponivel', para: '/app' },
   { id: 'linux', nome: 'Linux', icone: 'laptop', detalhe: 'O mesmo app do Windows, com a mesma tela: AppImage para qualquer distribuição recente ou .deb para Ubuntu, Debian e Mint, no PC comum e no ARM.', estado: 'disponivel', para: '/app' },
   { id: 'vr', nome: 'Óculos VR', icone: 'oculos', detalhe: 'O app da TV Box reconhece óculos Android, como Meta Quest, Pico e Android XR, e funciona com o olhar e a pinça: uma tela de cinema onde você estiver.', estado: 'disponivel', para: '/app' },
-  { id: 'ios', nome: 'iPhone e iPad', icone: 'phone', detalhe: 'O aplicativo para iPhone e iPad está a caminho da App Store.', estado: 'embreve', para: '/app' },
+  { id: 'ios', nome: 'iPhone e iPad', icone: 'phone', detalhe: 'Primeira versão do app nativo para iPhone e iPad: ao vivo com guia, filmes e séries. Instala pelo computador, sem App Store.', estado: 'disponivel', para: '/app' },
   { id: 'web', nome: 'Navegador', icone: 'globo', detalhe: 'Sem instalar nada: abra o Saimo no navegador do computador, do celular ou da TV.', estado: 'disponivel', para: '/' },
 ];
 
@@ -1382,7 +1382,7 @@ function Privacidade() {
 function Baixar() {
   const itens = useMemo(() => [
     { nome: 'TV Box / Android TV', ic: 'box' }, { nome: 'Samsung', ic: 'tv' }, { nome: 'LG', ic: 'tv' }, { nome: 'Roku', ic: 'tv' },
-    { nome: 'Android', ic: 'phone' }, { nome: 'Mac', ic: 'laptop' }, { nome: 'Windows', ic: 'laptop' }, { nome: 'Linux', ic: 'laptop' },
+    { nome: 'Android', ic: 'phone' }, { nome: 'iPhone e iPad', ic: 'phone' }, { nome: 'Mac', ic: 'laptop' }, { nome: 'Windows', ic: 'laptop' }, { nome: 'Linux', ic: 'laptop' },
   ], []);
   return (
     <section className="secao baixar" id="baixar">
@@ -1397,11 +1397,6 @@ function Baixar() {
               <span>Baixar <Icone nome="seta" tamanho={14} /></span>
             </Link>
           ))}
-          <div className="baixar-cartao embreve rv d4" aria-label="iPhone e iPad, em breve">
-            <Icone nome="phone" tamanho={30} />
-            <strong>iPhone e iPad</strong>
-            <span className="embreve-selo"><i /> Em breve</span>
-          </div>
         </div>
         <p className="baixar-nota rv">
           O Saimo é grátis e vem sem nenhum conteúdo. Para assistir, você adiciona a sua própria lista.

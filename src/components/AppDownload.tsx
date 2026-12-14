@@ -40,14 +40,18 @@ const APPS: App[] = [
   {
     id: 'ios',
     aba: 'iPhone',
-    titulo: 'Saimo para iPhone e iPad',
-    subtitulo: 'Em breve na App Store',
-    arquivo: '',
+    titulo: 'Saimo TV para iPhone e iPad',
+    subtitulo: 'Primeira versão, ainda com menos funções que a do Android. Instala pelo computador, sem App Store',
+    arquivo: 'SaimoTV-iOS.ipa',
     atalho: '/app',
-    botao: '',
-    emBreve: true,
-    requisitos: ['iPhone ou iPad com iOS 16 ou mais novo', 'Conexão com a internet'],
-    passos: [],
+    botao: 'Baixar para iPhone (IPA)',
+    requisitos: ['iPhone ou iPad com iOS 17 ou mais novo', 'Um computador (Windows ou Mac) e o cabo', 'Um Apple ID (serve o grátis)'],
+    passos: [
+      { titulo: 'Baixe o IPA e o instalador', texto: 'No computador, baixe o SaimoTV-iOS.ipa pelo botão acima e instale o Sideloadly (sideloadly.io). No Windows, ele pede o iTunes e o iCloud baixados do site da Apple.' },
+      { titulo: 'Instale pelo cabo', texto: 'Ligue o iPhone no computador e toque em “Confiar”. No Sideloadly, arraste o IPA, escolha o aparelho, informe o seu Apple ID e clique em “Start”. A senha é pedida pelo Sideloadly, não pelo Saimo.' },
+      { titulo: 'Libere no iPhone', texto: 'Ajustes › Geral › VPN e Gerenciamento de Dispositivo › toque no seu Apple ID › Confiar. Depois, Ajustes › Privacidade e Segurança › Modo de Desenvolvedor: ligue e reinicie o aparelho.' },
+      { titulo: 'Renove a cada 7 dias', texto: 'Com Apple ID grátis a Apple vence o app em 7 dias (e permite até 3 apps assim): é só instalar de novo por cima, sem apagar, e nada se perde. O AltStore (altstore.io) renova sozinho pela rede Wi-Fi.' },
+    ],
   },
   {
     id: 'tvbox',
@@ -226,7 +230,7 @@ function detectar(): Deteccao {
   }
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && toques > 1)) {
     return { recomendado: 'ios', aparelho,
-      aviso: 'O app para iPhone e iPad está chegando em breve. Enquanto isso, assista por este site: no Safari, toque em Compartilhar › Adicionar à Tela de Início para abrir como app.' };
+      aviso: 'No iPhone o app é instalado com a ajuda de um computador (passos abaixo). Sem computador, assista por este site: no Safari, toque em Compartilhar › Adicionar à Tela de Início.' };
   }
   if (/Android/.test(ua)) return { recomendado: 'cell', aparelho, aviso: null };
   if (/Windows/.test(ua)) return { recomendado: 'windows', aparelho, aviso: null };
@@ -241,7 +245,7 @@ function detectar(): Deteccao {
   return { recomendado: null, aparelho, aviso: null };
 }
 
-const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos', roku: 'roku' };
+const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', ios: 'ios', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos', roku: 'roku' };
 
 /** O navegador conta quando o Linux é ARM (Raspberry Pi, notebooks ARM). */
 function linuxArm(): boolean {
