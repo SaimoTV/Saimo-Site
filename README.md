@@ -171,6 +171,12 @@ Regras do QA da LG (reprovado em 07/12/2026 por "App icon background is not a so
 - VOLTAR na primeira tela (Início, boas-vindas, escolha de perfil ao abrir) leva à Home da TV num
   toque só (`Platform.voltarParaInicioDaTv`, `PalmSystem.platformBack()`), exigido no webOS 23–25.
 
+## Smart TVs: avançar, voltar e começar do início
+
+- O player de filme e série tem o botão **Do início**, que volta o título ou o episódio para o começo.
+- Na Samsung, o AVPlay trava se receber uma busca antes de a anterior terminar: os toques seguidos viram um só destino. Se em 15 s não houver resposta, o vídeo é reaberto no ponto pedido.
+- O "pular abertura sozinho" vale uma vez por título e não age depois que a pessoa avança ou volta.
+
 ## Perfis, Kids e controle parental (3.2.0)
 
 Contrato comum dos apps: `SaimoPlayer/docs/perfis.md`. Até 10 perfis, cada um com avatar (21, de

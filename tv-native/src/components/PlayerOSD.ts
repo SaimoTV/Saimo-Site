@@ -19,6 +19,7 @@ export class PlayerOSD {
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
 
   private onSeekAction?: (deltaSec: number) => void;
+  private onInicioAction?: () => void;
   private onTogglePlayAction?: () => void;
   private onSelectAudioAction?: () => void;
   private onSelectSubtitleAction?: () => void;
@@ -34,6 +35,7 @@ export class PlayerOSD {
 
   constructor(callbacks: {
     onSeek: (deltaSec: number) => void;
+    onInicio?: () => void;
     onTogglePlay: () => void;
     onSelectAudio: () => void;
     onSelectSubtitle: () => void;
@@ -51,6 +53,7 @@ export class PlayerOSD {
     this.onEpisodiosAction = callbacks.onEpisodios;
     this.onProximoAction = callbacks.onProximo;
     this.onSeekAction = callbacks.onSeek;
+    this.onInicioAction = callbacks.onInicio;
     this.onTogglePlayAction = callbacks.onTogglePlay;
     this.onSelectAudioAction = callbacks.onSelectAudio;
     this.onSelectSubtitleAction = callbacks.onSelectSubtitle;
@@ -151,6 +154,7 @@ export class PlayerOSD {
 
     const btns: { id: string; label: string; action: () => void }[] = [
       { id: 'osd-btn-play', label: this.rotuloPlay(), action: () => this.onTogglePlayAction?.() },
+      { id: 'osd-btn-inicio', label: `${icone('inicio')}Do início`, action: () => this.onInicioAction?.() },
       { id: 'osd-btn-rew', label: `${icone('rew')}-10s`, action: () => this.onSeekAction?.(-10) },
       { id: 'osd-btn-fwd', label: `${icone('ff')}+10s`, action: () => this.onSeekAction?.(10) },
       { id: 'osd-btn-audio', label: `${icone('audio')}Áudio`, action: () => this.onSelectAudioAction?.() },

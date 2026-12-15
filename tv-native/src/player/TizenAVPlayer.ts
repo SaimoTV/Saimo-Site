@@ -31,6 +31,13 @@ export class TizenAVPlayer implements TVPlayerInstance {
   private pendingSeek: number | null = null;
   /** Velocidade escolhida: o AVPlay ignora o playbackRate do <video> (vídeo em plano de hardware). */
   private velocidade = 1;
+  /* Busca: o AVPlay trava com um seekTo em cima de outro. Vai um por vez; os
+     toques que chegam no meio ficam só com o último destino. */
+  private buscando = false;
+  private destino: number | null = null;
+  private numeroDaBusca = 0;
+  private vigiaDaBusca: ReturnType<typeof setTimeout> | undefined;
+  private pausado = false;
 
   constructor(videoElement: HTMLVideoElement, events: PlayerEvents) {
     this.video = videoElement;
@@ -81,6 +88,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   private stopAvplay() {
     this.isPrepared = false;
+    this.esquecerBusca();
     this.currentPosition = 0;
     this.currentDuration = 0;
     clearInterval(this.timer);
@@ -202,7 +210,9 @@ export class TizenAVPlayer implements TVPlayerInstance {
           if (gen === this.playGen) this.events.onBuffering?.(false);
         },
         oncurrentplaytime: (timeMs: number) => {
-          if (gen !== this.playGen) return;
+          // Durante a busca o AVPlay ainda informa a posição antiga.
+          if (gen !== this.playGen || this.buscando) return;
+          clearTimeout(this.vigiaDaBusca);
           this.currentPosition = timeMs / 1000;
           this.events.onTimeUpdate?.(this.currentPosition, this.currentDuration);
         },
@@ -223,14 +233,24 @@ export class TizenAVPlayer implements TVPlayerInstance {
           // logo, sem esperar o prepareAsync); vai para a posição e só então toca.
           const alvo = this.pendingSeek;
           this.pendingSeek = null;
-          if (alvo !== null && alvo > 0) {
+          const tocar = () => {
             try {
-              this.avplay.seekTo(alvo * 1000, () => { try { this.avplay.play(); } catch { /* melhor esforço: segue sem */ } }, () => { try { this.avplay.play(); } catch { /* melhor esforço: segue sem */ } });
-            } catch {
               this.avplay.play();
-            }
+              if (this.pausado) this.avplay.pause();
+            } catch { /* melhor esforço: segue sem */ }
+          };
+          if (alvo !== null && alvo > 0) {
+            this.currentPosition = alvo;
+            this.buscando = true;
+            const fim = () => {
+              if (gen !== this.playGen) return;
+              this.buscando = false;
+              tocar();
+              this.executarBusca();
+            };
+            try { this.avplay.seekTo(alvo * 1000, fim, fim); } catch { fim(); }
           } else {
-            this.avplay.play();
+            tocar();
           }
           try {
             this.currentDuration = (this.avplay.getDuration() || 0) / 1000;
@@ -257,6 +277,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
     this.stop();
     this.pendingSeek = null;
+    this.pausado = false;
     const gen = ++this.playGen;
     this.currentSource = source;
     this.triedHls = false;
@@ -298,6 +319,8 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   pause() {
     if (this.backend === 'hls') { this.fallbackHls?.pause(); return; }
+    this.pausado = true;
+    clearTimeout(this.vigiaDaBusca);
     try {
       if (this.isPrepared) this.avplay.pause();
     } catch { /* melhor esforço: segue sem */ }
@@ -305,6 +328,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   resume() {
     if (this.backend === 'hls') { this.fallbackHls?.resume(); return; }
+    this.pausado = false;
     try {
       if (this.isPrepared) this.avplay.play();
     } catch { /* melhor esforço: segue sem */ }
@@ -339,9 +363,50 @@ export class TizenAVPlayer implements TVPlayerInstance {
   seek(seconds: number) {
     if (this.backend === 'hls') { this.fallbackHls?.seek(seconds); return; }
     if (this.backend === 'avplay' && !this.isPrepared) { this.pendingSeek = seconds; return; }
+    if (this.backend !== 'avplay') return;
+    // No último instante o AVPlay não volta mais: para 2 s antes do fim.
+    const limite = this.currentDuration > 2 ? this.currentDuration - 2 : seconds;
+    this.destino = Math.max(0, Math.min(seconds, limite));
+    this.currentPosition = this.destino;
+    this.executarBusca();
+  }
+
+  private esquecerBusca() {
+    this.numeroDaBusca++;
+    this.buscando = false;
+    this.destino = null;
+    clearTimeout(this.vigiaDaBusca);
+  }
+
+  private executarBusca() {
+    if (this.buscando || this.destino === null || !this.isPrepared) return;
+    const alvo = this.destino;
+    const numero = ++this.numeroDaBusca;
+    this.destino = null;
+    this.buscando = true;
+    clearTimeout(this.vigiaDaBusca);
+    // Sem resposta nem imagem em 15 s, a TV travou: reabre o vídeo já no ponto pedido.
+    this.vigiaDaBusca = setTimeout(() => this.reabrirEm(this.destino ?? alvo), 15000);
+    const fim = () => {
+      if (numero !== this.numeroDaBusca) return;
+      this.buscando = false;
+      // Pausado não chegam novas posições para desarmar a vigia.
+      if (this.pausado) clearTimeout(this.vigiaDaBusca);
+      this.executarBusca();
+    };
     try {
-      if (this.isPrepared) this.avplay.seekTo(seconds * 1000);
-    } catch { /* melhor esforço: segue sem */ }
+      this.avplay.seekTo(Math.round(alvo * 1000), fim, fim);
+    } catch {
+      fim();
+    }
+  }
+
+  private reabrirEm(segundos: number) {
+    const fonte = this.currentSource;
+    if (!fonte || this.backend !== 'avplay') return;
+    console.warn('[TizenAVPlayer] Busca travada, reabrindo em', segundos);
+    this.pendingSeek = segundos;
+    this.startAvplay(fonte, this.playGen);
   }
 
   stop() {

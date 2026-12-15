@@ -110,6 +110,7 @@ export class PlayerScreen {
     // OSD com Callbacks
     this.osd = new PlayerOSD({
       onSeek: (deltaSec) => this.seekDelta(deltaSec),
+      onInicio: () => this.doInicio(),
       onTogglePlay: () => this.togglePlay(),
       onSelectAudio: () => this.selectAudio(),
       onSelectSubtitle: () => this.selectSubtitle(),
@@ -226,7 +227,10 @@ export class PlayerScreen {
     this.userPickedVariantExplicitly = false;
 
     const chave = `${vod.title}|${vod.isSeries ? `${State.currentSeasonIndex}:${State.currentEpisodeIndex}` : ''}`;
-    if (chave !== this.chaveAtual) { this.chaveAtual = chave; this.falhas = 0; }
+    if (chave !== this.chaveAtual) { this.chaveAtual = chave; this.falhas = 0; this.aberturaPulada = false; }
+    // Os números do vídeo anterior não valem para este.
+    this.currentTime = 0;
+    this.duration = 0;
 
     const seasonNumForTitle = vod.seasons?.[State.currentSeasonIndex]?.seasonNumber || (State.currentSeasonIndex + 1);
     const epNumForTitle = vod.seasons?.[State.currentSeasonIndex]?.episodes?.[State.currentEpisodeIndex]?.episodeNumber || (State.currentEpisodeIndex + 1);
@@ -413,6 +417,8 @@ export class PlayerScreen {
   /** Fontes que já falharam neste título; esgotadas, para de rodar em círculo. */
   private falhas = 0;
   private chaveAtual = '';
+  /** O pulo automático da abertura vale uma vez por título. */
+  private aberturaPulada = false;
 
   private tituloAtual = '';
 
@@ -437,7 +443,7 @@ export class PlayerScreen {
 
       // Pular abertura automático se configurado nas preferências
       const prefs = Storage.getPrefs();
-      if (prefs.pularAutomatico && this.currentTime >= 15 && this.currentTime <= 25) {
+      if (prefs.pularAutomatico && !this.aberturaPulada && this.currentTime >= 15 && this.currentTime <= 25) {
         // Pula os primeiros 85 segundos se for início padrão de abertura
         console.info('[PlayerScreen] Auto-skip de abertura acionado');
         this.seekDelta(85);
@@ -524,8 +530,24 @@ export class PlayerScreen {
     if (!this.subTextoEl.textContent) this.subTextoEl.style.display = 'none';
   }
 
+  /** Volta o filme ou o episódio para o começo, tocando. */
+  doInicio() {
+    this.aberturaPulada = true;
+    this.hideNextEpisodePrompt();
+    this.player.seek(0);
+    this.currentTime = 0;
+    if (!this.isPlaying) this.togglePlay();
+    this.osd.updateProgress(0, this.duration);
+    this.osd.show();
+  }
+
   seekDelta(deltaSec: number) {
-    const target = Math.max(0, Math.min(this.duration, this.currentTime + deltaSec));
+    // Quem avança ou volta manda na posição: o pulo automático não age mais neste título.
+    this.aberturaPulada = true;
+    // Antes do primeiro tique a duração ainda é 0, e o limite jogaria tudo para o começo.
+    const duracao = this.duration || this.player.getDuration();
+    const pedido = Math.max(0, this.currentTime + deltaSec);
+    const target = duracao > 0 ? Math.min(duracao, pedido) : pedido;
     this.player.seek(target);
     this.currentTime = target;
     this.osd.updateProgress(this.currentTime, this.duration);

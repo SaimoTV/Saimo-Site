@@ -382,6 +382,9 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-osd-btn { height: 72px !important; padding: 0 16px !important; font-size: 25px !important; gap: 8px; white-space: nowrap; }
 .tv-osd-btn .tv-icone { width: 30px; height: 30px; flex: 0 0 auto; }
 .tv-osd-buttons { gap: 8px; flex-wrap: nowrap; }
+/* Série: 12 botões; com o espaço normal o último saía da tela. */
+.tv-osd-buttons .tv-osd-btn:nth-child(n) { padding: 0 11px !important; font-size: 23px !important; }
+.tv-osd-buttons .tv-osd-btn .tv-icone { width: 26px; height: 26px; }
 
 /* Busca: abaixo do menu e com o teclado grande o bastante para ler do sofá */
 .tv-search-layout { margin-top: var(--m, 116px); height: calc(1080px / var(--k, 1) - var(--m, 116px)); gap: 40px; }
