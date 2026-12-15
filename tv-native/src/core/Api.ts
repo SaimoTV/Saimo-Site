@@ -14,6 +14,11 @@ import { LOJA } from '../loja';
 import { Addons, TvAddonStreamOption } from './Addons';
 import { resolveImdbToTmdb } from '../../../src/utils/addonClient';
 import { normalise } from '../../../src/utils/nomes';
+import { fetchDasListas } from './cofre';
+
+// Todo `fetch` deste arquivo passa pelo cofre: os endereços de listas podem ser cifrados.
+const fetch = (url: string, init?: RequestInit) =>
+  fetchDasListas(url, [Api.enderecoSaimo('canais'), Api.enderecoSaimo('filmes')], init);
 
 export interface ChannelVariant {
   url: string;

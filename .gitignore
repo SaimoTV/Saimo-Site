@@ -39,3 +39,6 @@ dist-tv/
 catalogo.txt
 canais.txt
 restritos.txt
+
+# Chave das listas cifradas, gerada no build.
+tv-native/src/core/chavesListas.ts

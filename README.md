@@ -261,3 +261,6 @@ também pelo classificador do site (`classificarItem`: tvg-type, extensão, nome
 pelo endereço no estilo Xtream: antes, filmes em .mp4 de uma lista comum iam todos para os canais nas TVs.
 Conferido no app de TV no navegador: lista de teste (1 canal + 4 filmes, só eles na Origem) e Cinemeta (170).
 
+## Listas cifradas
+
+Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (formato em SaimoCatalogos/docs/listas-cifradas.md), inclusive `mix-canais.pages.dev` e `mix-filmes.pages.dev`. Samsung e LG: `tv-native/src/core/cofre.ts` e `cofreCifra.ts`; a chave é gerada por `tv-native/scripts/chaves.mjs` no `montar_tv.sh` e não vai para o Git. O site não tem chave e segue nos endereços abertos.

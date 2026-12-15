@@ -23,6 +23,8 @@ echo "==> Compilando motor nativo Smart TV (tv-native)..."
   if [ ! -d "node_modules" ]; then
     npm install --silent
   fi
+  # Chave das listas cifradas (tv-native/src/core/chavesListas.ts, fora do Git).
+  node scripts/chaves.mjs tizen webos
   npm run build
 )
 echo "==> Transpilando bundle para ES5 (compatibilidade webOS 3/4 e Tizen antigo)..."
