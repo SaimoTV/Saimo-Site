@@ -39,6 +39,10 @@ lidos na hora; o [`versao.json`](https://github.com/SaimoTV/saimo-downloads/rele
 
 - **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). No site e nas TVs LG/Samsung é a primeira pílula da lista de canais.
 
+## Ao vivo: fonte lembrada por canal
+
+Cada canal abre na última fonte que você assistiu nele (a que tocou ou a que você escolheu), por perfil. Guardada pelo endereço, não pelo número; se ela saiu do catálogo, volta à primeira. Se ela não abrir, a troca automática passa pelas outras, dando a volta. Site: `src/utils/fonteDoCanal.ts`. Samsung e LG: `tv-native/src/core/Storage.ts`.
+
 ## O que tem
 
 - **Ao vivo com Zero Delay (Normal e Ultra), para os itens ao vivo da sua lista:** Sincronização em tempo real na borda da transmissão sem congelamentos, suporte nativo a HLS (`hls.js`), MPEG-TS (`mpegts.js`) e DASH, com chaveamento automático de fontes reservas se uma oscilar.

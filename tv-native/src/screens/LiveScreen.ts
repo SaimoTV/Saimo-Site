@@ -282,14 +282,14 @@ export class LiveScreen {
    */
   async tuneChannel(channel: Channel, variantIndex?: number, manual = false) {
     const total = channel.variants?.length || 0;
-    let idx = variantIndex ?? Storage.getFonteCanal(channel.name);
+    let idx = variantIndex ?? Storage.getFonteCanal(channel.name, (channel.variants || []).map((v) => v.url));
     if (idx >= total) idx = 0;
     if (this.isTuning && State.currentChannel?.id === channel.id && State.currentVariantIndex === idx) {
       return;
     }
     if (State.currentChannel?.id !== channel.id || manual || variantIndex === undefined) this.tentadas.clear();
     this.tentadas.add(idx);
-    if (manual) Storage.setFonteCanal(channel.name, idx);
+    if (manual) Storage.setFonteCanal(channel.name, channel.variants?.[idx]?.url);
 
     this.isTuning = true;
     const seq = ++this.tuneSeq;
@@ -362,7 +362,7 @@ export class LiveScreen {
         this.confirmada = true;
         LogoCarregando.esconder();
         this.retentou = false;
-        Storage.setFonteCanal(channel.name, idx);
+        Storage.setFonteCanal(channel.name, channel.variants[idx]?.url);
         return;
       }
       if (Date.now() - comeco >= LiveScreen.PRAZO_FONTE) {

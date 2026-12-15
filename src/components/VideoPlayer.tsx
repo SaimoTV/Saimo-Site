@@ -17,6 +17,7 @@ import { audioInteligenteService } from '../services/audioInteligente';
 import { zeroDelayService, EVENTO_ZERO_DELAY, type ModoZeroDelay } from '../services/zeroDelay';
 import { iniciarVigiaAoVivo, type VigiaAoVivoHandle, type LatenciaInfo } from '../utils/vigiaAoVivo';
 import * as telemetria from '../services/telemetria';
+import { fonteDoCanal, guardarFonteDoCanal } from '../utils/fonteDoCanal';
 import './VideoPlayer.css';
 import './AvisoApp.css';
 import { ehAppDaTv, ehTv } from '../plataforma/tv';
@@ -239,7 +240,24 @@ export const VideoPlayer = memo(function VideoPlayer({
     return sources.some((s) => exigeCabecalho(s) || s.url.includes('mais.uol.com.br'));
   }, [channel, attempts]);
 
-  const [sourceIndex, setSourceIndex] = useState(0);
+  // Canal de addon tem link novo a cada vez: a fonte é reconhecida pelo nome.
+  const marcaDaFonte = useCallback(
+    (s: Attempt['source']) => (channel && ehCanalDeAddon(channel.url) ? s.name || s.url : s.url),
+    [channel],
+  );
+  // Sem escolha nesta visita, o canal abre na última fonte assistida nele.
+  const fonteInicial = useMemo(() => {
+    const marca = channel ? fonteDoCanal(channel.name) : undefined;
+    return Math.max(0, attempts.findIndex((a) => marcaDaFonte(a.source) === marca));
+  }, [channel, attempts, marcaDaFonte]);
+  /** `de`: onde a descida começou — a troca automática dá a volta até ali. */
+  const attemptsRef = useRef(attempts);
+  const marcaRef = useRef(marcaDaFonte);
+  useEffect(() => { attemptsRef.current = attempts; marcaRef.current = marcaDaFonte; }, [attempts, marcaDaFonte]);
+  const [escolha, setEscolha] = useState<{ canal: string; i: number; de: number } | null>(null);
+  const daVisita = escolha && escolha.canal === channel?.id ? escolha : null;
+  const sourceIndex = daVisita ? daVisita.i : fonteInicial;
+  const inicioDaDescida = daVisita ? daVisita.de : fonteInicial;
 
   // Canais servidos por cloudfront-net.lat (EmbedTV) sofrem bloqueio de DNS nas operadoras (Anatel)
   // e só abrem no navegador quando o DNS 1.1.1.1 (Somente DNS, sem túnel WARP) está ativo.
@@ -344,14 +362,16 @@ export const VideoPlayer = memo(function VideoPlayer({
   const escolherFonte = useCallback((pos: number) => {
     const alvo = fontes[pos];
     if (!alvo) return;
-    setSourceIndex(alvo.indiceTentativa);
+    if (!channel) return;
+    guardarFonteDoCanal(channel.name, marcaDaFonte(alvo.source));
+    setEscolha({ canal: channel.id, i: alvo.indiceTentativa, de: alvo.indiceTentativa });
     setReloadTick((t) => t + 1);
     setShowSources(false);
-  }, [fontes]);
+  }, [fontes, channel, marcaDaFonte]);
 
   // Trocar de canal recomeça pela fonte preferida, não pela que sobrou da última.
   useEffect(() => {
-    setSourceIndex(0);
+    setEscolha(null);
     if (!channel) telemetria.parou();
   }, [channel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -396,6 +416,18 @@ export const VideoPlayer = memo(function VideoPlayer({
       setIsLoading(false);
       return;
     }
+    // Próxima tentativa que dá para abrir, dando a volta até onde começou.
+    const proximaTentativa = () => {
+      for (let passo = 1; passo < attempts.length; passo++) {
+        const i = (sourceIndex + passo) % attempts.length;
+        if (i === inicioDaDescida) break;
+        if (tentavel(attempts[i])) return i;
+      }
+      return -1;
+    };
+    const descerPara = (i: number) => {
+      if (channel) setEscolha({ canal: channel.id, i, de: inicioDaDescida });
+    };
     const attempt = attempts[sourceIndex];
     if (!attempt) {
       encerrar();
@@ -413,8 +445,8 @@ export const VideoPlayer = memo(function VideoPlayer({
     }
     // Fonte http: anda até a próxima que dá para abrir; não havendo, o aviso.
     if (!tentavel(attempt)) {
-      const seguinte = attempts.findIndex((a, i) => i > sourceIndex && tentavel(a));
-      if (seguinte !== -1) { setSourceIndex(seguinte); return; }
+      const seguinte = proximaTentativa();
+      if (seguinte !== -1) { descerPara(seguinte); return; }
       encerrar();
       setError('Esta fonte é http.');
       setIsLoading(false);
@@ -510,10 +542,10 @@ export const VideoPlayer = memo(function VideoPlayer({
       if (!viaProxy) marcarSemCors(source.url);
       // Pula o que não tem como abrir aqui: uma fonte http adiante não é uma
       // chance a mais, é mais doze segundos de espera pelo mesmo aviso.
-      const seguinte = attempts.findIndex((a, i) => i > sourceIndex && tentavel(a));
+      const seguinte = proximaTentativa();
       if (seguinte !== -1) {
         console.warn(`[VideoPlayer] tentativa ${sourceIndex + 1}/${attempts.length} falhou (${motivo}), indo para a próxima`);
-        setSourceIndex(seguinte);
+        descerPara(seguinte);
         return;
       }
       telemetria.caiu('live', channel.name, urlsDasFontes.length);
@@ -729,7 +761,7 @@ export const VideoPlayer = memo(function VideoPlayer({
     };
   // Trocar de multi tela não pode reiniciar o vídeo; o DNS acompanha canal e fonte.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel, attempts, sourceIndex, reloadTick, semCaminhoNoSite, soNoApp, tentavel, suspenso]);
+  }, [channel, attempts, sourceIndex, inicioDaDescida, reloadTick, semCaminhoNoSite, soNoApp, tentavel, suspenso]);
 
   // Volume sync
   useEffect(() => {
@@ -784,6 +816,8 @@ export const VideoPlayer = memo(function VideoPlayer({
       if (t && !t.avisado) {
         t.avisado = true;
         telemetria.tocou('live', t.titulo, t.url, t.fonte, performance.now() - t.desde);
+        const tocando = attemptsRef.current.find((x) => x.source.url === t.url);
+        if (tocando) guardarFonteDoCanal(t.titulo, marcaRef.current(tocando.source));
       }
       setIsLoading(false);
       setError(null); // Limpa erro - vídeo está definitivamente funcionando
@@ -1033,7 +1067,7 @@ export const VideoPlayer = memo(function VideoPlayer({
     setIsLoading(true);
     // Recomeça pela fonte preferida: a que falhou pode ter voltado, e o tique
     // garante o recarregamento mesmo quando o índice já era zero.
-    setSourceIndex(0);
+    setEscolha(null);
     setReloadTick((t) => t + 1);
   }, [channel]);
 

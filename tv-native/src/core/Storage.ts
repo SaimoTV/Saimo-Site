@@ -95,21 +95,24 @@ export class Storage {
   // Fonte escolhida (ou a que tocou) em cada canal, pelo nome do canal.
   private static FONTE_CANAL_KEY = 'saimo_tv_fonte_canal';
 
-  static getFonteCanal(canal: string): number {
+  /** Guarda o endereço, não o número: as fontes mudam de ordem e saem da lista. */
+  static getFonteCanal(canal: string, urls: string[]): number {
     try {
       const mapa = JSON.parse(localStorage.getItem(this.FONTE_CANAL_KEY) || '{}');
-      const n = mapa[canal];
-      return typeof n === 'number' && n >= 0 ? n : 0;
+      const v = mapa[canal];
+      // Versões antigas guardavam a posição.
+      if (typeof v === 'number') return v >= 0 && v < urls.length ? v : 0;
+      return Math.max(0, urls.indexOf(v));
     } catch {
       return 0;
     }
   }
 
-  static setFonteCanal(canal: string, indice: number) {
+  static setFonteCanal(canal: string, url: string | undefined) {
     try {
       const mapa = JSON.parse(localStorage.getItem(this.FONTE_CANAL_KEY) || '{}');
-      if (mapa[canal] === indice) return;
-      mapa[canal] = indice;
+      if (!url || mapa[canal] === url) return;
+      mapa[canal] = url;
       localStorage.setItem(this.FONTE_CANAL_KEY, JSON.stringify(mapa));
     } catch { /* melhor esforço: segue sem */ }
   }
