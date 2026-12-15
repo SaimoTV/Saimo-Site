@@ -646,5 +646,5 @@ Só precisa do Python 3, sem instalar nada.
 | Acentos quebrados | O arquivo não está em UTF-8 |
 | Mudei e nada mudou | Cache (no Mac: filmes até 3 h, destaques 15 min). Feche e abra o app; se persistir, use a opção de limpar cache dos Ajustes |
 
-Dúvidas ou um caso que o formato não cobre? Abra uma *issue* em
-<https://github.com/SaimoTV/SaimoPlayer/issues>.
+Dúvidas ou um caso que o formato não cobre? Fale com a gente em
+<https://saimo-tv.com.br/suporte>.

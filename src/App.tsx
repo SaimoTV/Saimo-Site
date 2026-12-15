@@ -651,7 +651,7 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/home': 'Início · Saimo TV',
   '/tv': 'TV ao Vivo · Saimo TV',
   '/movies': 'Filmes, Séries, Animes e Doramas · Saimo TV',
-  '/app': 'Baixar Aplicativo Saimo TV (TV Box / Android TV, Android, Windows, Mac, Linux e Roku)',
+  '/app': 'Baixar Aplicativo Saimo TV (TV Box, Android, iPhone, Windows, Mac, Linux, Samsung, LG e Roku)',
   '/radios': 'Rádios ao Vivo · Saimo TV',
   '/eventos': 'Jogos e Eventos ao Vivo · Saimo TV',
   '/busca': 'Buscar Canais, Filmes e Séries · Saimo TV',

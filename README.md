@@ -27,7 +27,7 @@ do aparelho de 1 GB). Recurso novo num app específico entra também nos destaqu
 interface real (`TelaDoApp.tsx`: Início, Ao vivo e On Demand, com lista de
 demonstração), mais `/formato` (formato de lista do Saimo: canais, EPG, acervo, animes, doramas, novelas, novelinhas, coleções e a pasta do Roku; cópia do `docs/formato-saimo.md` do SaimoPlayer), `/privacidade`, `/termos`, `/conteudo`, `/exclusao-de-dados` e `/suporte`. O e-mail de
 contato e o responsável legal ficam em `src/landing/config.ts`. A aba iPhone de `/app`
-avisa que o app para iPhone vem em breve. A aba Linux oferece o AppImage (x86_64, ou ARM quando o
+oferece o IPA (instalação pelo computador). A aba Linux oferece o AppImage (x86_64, ou ARM quando o
 navegador se anuncia ARM) e, embaixo, o `.deb` e os pacotes de ARM. Os links de download e os
 atalhos `/tvbox`, `/celular`, `/mac`, `/windows`, `/linux`, `/linux-arm`, `/samsung` e `/lg` saem dos anexos da última
 release de [`SaimoTV/saimo-downloads`](https://github.com/SaimoTV/saimo-downloads/releases/latest),

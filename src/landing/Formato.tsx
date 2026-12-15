@@ -13,13 +13,14 @@ import './legal.css';
  * tabelas, citações, blocos de código, `código`, **negrito** e [links](…).
  */
 
-const REPO = 'https://github.com/SaimoTV/SaimoPlayer/';
+// Arquivos servidos pelo próprio site (public/formato/): o repositório do app é privado.
+const EXEMPLOS = '/formato/saimo-exemplos.zip';
+const VALIDADOR = '/formato/validar_formato_saimo.py';
 
 function endereco(href: string): string {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
-  if (href.startsWith('exemplos/')) return `${REPO}tree/main/docs/${href}`;
-  if (href.startsWith('../')) return `${REPO}blob/main/${href.slice(3)}`;
-  return `${REPO}blob/main/docs/${href}`;
+  if (href.startsWith('exemplos/')) return EXEMPLOS;
+  return href.endsWith('.py') ? VALIDADOR : '/suporte';
 }
 
 function slug(t: string): string {
@@ -161,8 +162,8 @@ export default function Formato() {
             {secoes.map((s, i) => <a key={s.id} href={`#${s.id}`}>{i + 1}. {s.titulo}</a>)}
             <div className="legal-outros">
               <strong>Outras páginas</strong>
-              <a href={`${REPO}tree/main/docs/exemplos`} target="_blank" rel="noreferrer">Exemplos prontos</a>
-              <a href={`${REPO}blob/main/scripts/validar_formato_saimo.py`} target="_blank" rel="noreferrer">Validador</a>
+              <a href={EXEMPLOS} download>Exemplos prontos (.zip)</a>
+              <a href={VALIDADOR} download>Validador</a>
               {PAGINAS_LEGAIS.map((p) => <Link key={p.rota} to={p.rota}>{p.rotulo}</Link>)}
             </div>
           </nav>

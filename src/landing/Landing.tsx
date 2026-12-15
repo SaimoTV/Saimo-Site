@@ -160,9 +160,9 @@ function Comunidade() {
         <span className="eyebrow rv"><i /> Feito em conjunto</span>
         <h2 className="titulo-grande rv d1">Código aberto.<br /><span className="grad">Comunidade de verdade.</span></h2>
         <p className="comunidade-texto rv d2">
-          O código de todos os apps do Saimo (TV Box, celular, Mac, Windows, Linux, Roku, Samsung, LG e este site)
-          fica aberto no GitHub: qualquer um pode ver o que o app faz, conferir que nada é coletado sem você saber e
-          sugerir melhorias. Dúvidas, ideias e problemas: a comunidade no Discord responde rápido.
+          O código dos apps de TV Box e celular Android, Windows, Linux, Samsung e LG, e o deste site, fica aberto
+          no GitHub: qualquer um pode ver o que eles fazem e sugerir melhorias. Os apps de Mac, iPhone, Roku e Fire TV
+          com Vega OS ainda não têm o código publicado. Dúvidas, ideias e problemas: a comunidade no Discord ajuda.
         </p>
       <div className="comunidade-grade rv d3">
         <a className="comunidade-cartao grande" href={GITHUB} target="_blank" rel="noreferrer noopener">
@@ -313,7 +313,7 @@ function Heroi() {
           <div className="heroi-comunidade rv d3">
             <a className="comunidade-cartao" href={GITHUB} target="_blank" rel="noreferrer noopener">
               <Icone nome="codigo" tamanho={26} />
-              <span><strong>Código aberto</strong><small>Todo o código dos apps no GitHub</small></span>
+              <span><strong>Código aberto</strong><small>Android, Windows, Linux, Samsung, LG e o site no GitHub</small></span>
             </a>
             <a className="comunidade-cartao discord destaque-novo" href={DISCORD} target="_blank" rel="noreferrer noopener">
               <Icone nome="chat" tamanho={26} />
@@ -328,8 +328,8 @@ function Heroi() {
           <ul className="selos rv d4">
             <li><Icone nome="check" tamanho={15} /> Código aberto</li>
             <li><Icone nome="check" tamanho={15} /> Sem anúncios</li>
-            <li><Icone nome="check" tamanho={15} /> Sem cadastro</li>
-            <li><Icone nome="check" tamanho={15} /> Dados só no seu aparelho</li>
+            <li><Icone nome="check" tamanho={15} /> Funciona sem cadastro</li>
+            <li><Icone nome="check" tamanho={15} /> Conta opcional</li>
             <li><Icone nome="check" tamanho={15} /> Não hospeda conteúdo</li>
           </ul>
           <NumerosAoVivo />
@@ -345,7 +345,7 @@ function Heroi() {
 
 /* ───────────────────────────── faixa de palavras ───────────────────────────── */
 
-const PALAVRAS = ['TV Box e Android TV', 'Samsung', 'LG', 'Roku', 'Celular e tablet', 'Mac', 'Windows', 'Linux', 'Navegador', 'Óculos VR', 'Multi tela', 'Som no celular', 'iPhone em breve'];
+const PALAVRAS = ['TV Box e Android TV', 'Samsung', 'LG', 'Roku', 'Celular e tablet', 'Mac', 'Windows', 'Linux', 'Navegador', 'Óculos VR', 'Multi tela', 'Som no celular', 'iPhone e iPad'];
 
 function Faixa() {
   const itens = [...PALAVRAS, ...PALAVRAS];
@@ -389,14 +389,14 @@ function Manifesto() {
         <div className="pilares">
           <Pilar n={1} icone="link" titulo="Você traz a sua lista" texto="Cole o link de uma lista M3U ou entre com servidor, usuário e senha, se o seu provedor pedir. Só isso." />
           <Pilar n={2} icone="shield" titulo="A gente não hospeda nada" texto="O Saimo é só o player. Nenhum canal, filme ou série vem com o aplicativo, e nada passa pelos nossos servidores." />
-          <Pilar n={3} icone="lock" titulo="Seus dados são seus" texto="Sem conta, sem anúncios, sem rastreio. Favoritos, progresso e listas ficam guardados no seu aparelho." />
+          <Pilar n={3} icone="lock" titulo="Seus dados são seus" texto="Sem anúncios e sem rastreio. Favoritos, progresso e listas ficam no seu aparelho; só vão para o nosso servidor se você criar a Conta Saimo, que é opcional." />
           <Pilar n={4} icone="usuario" titulo="Responsabilidade é de quem usa" texto="Use o Saimo com conteúdo que você tem direito de assistir. Respeitamos os direitos autorais e esperamos o mesmo de você." />
         </div>
         <div className="numeros rv">
           <div><strong><Contador ate={10} /></strong><span>tipos de tela</span></div>
           <div><strong><Contador ate={0} /></strong><span>anúncios</span></div>
           <div><strong><Contador ate={0} /></strong><span>contas obrigatórias</span></div>
-          <div><strong><Contador ate={100} sufixo="%" /></strong><span>dados no seu aparelho</span></div>
+          <div><strong><Contador ate={10} /></strong><span>perfis por casa</span></div>
         </div>
       </div>
     </section>
@@ -468,7 +468,7 @@ function Demo() {
     <section className="secao demo" id="como">
       <div className="miolo">
         <span className="eyebrow rv"><i /> Como funciona</span>
-        <h2 className="titulo-grande rv d1">Três passos. <span className="grad">Nenhum cadastro.</span></h2>
+        <h2 className="titulo-grande rv d1">Três passos. <span className="grad">Sem cadastro obrigatório.</span></h2>
         <div className="demo-grade">
           <ol className="demo-passos rv d2">
             {etapas.map((e, i) => (
@@ -705,7 +705,7 @@ function Perfis() {
   const pessoas = [
     { nome: 'Gabriel', avatar: 'gato', kids: false, linha: 'Continua a série de ontem, no episódio 6' },
     { nome: 'Ana', avatar: 'coelho', kids: false, linha: 'Os canais favoritos dela, na ordem dela' },
-    { nome: 'Léo', avatar: 'dino', kids: true, linha: 'Só filmes e séries até 12 anos, nada adulto' },
+    { nome: 'Léo', avatar: 'dino', kids: true, linha: 'Só filmes e séries da idade dele, nada adulto' },
   ];
   useEffect(() => {
     const t = window.setInterval(() => setAtivo((a) => (a + 1) % pessoas.length), 2600);
@@ -719,7 +719,7 @@ function Perfis() {
         <p className="lead rv d2">
           Até <strong>10 perfis</strong>, cada um com o seu avatar, os seus favoritos, o que está assistindo e os recentes. As listas
           e os ajustes ficam iguais para todos, então ninguém precisa configurar nada de novo. E o <strong>perfil Kids</strong> mostra
-          só filmes e séries classificados até 12 anos, sem nada adulto, e só deixa sair com um código.
+          só filmes e séries dentro da faixa que você escolher (até 12 anos se não mudar), sem nada adulto, e só deixa sair com um código. Qualquer perfil também pode ter um PIN.
         </p>
         <div className="perfis-lp-palco rv d3">
           <div className="perfis-lp-tela">
@@ -741,8 +741,8 @@ function Perfis() {
           <ul className="perfis-lp-lista">
             <li><Icone nome="usuario" tamanho={22} /><div><strong>Até 10 perfis com avatar</strong><span>21 avatares desenhados para o Saimo, iguais em todos os aparelhos.</span></div></li>
             <li><Icone nome="heart" tamanho={22} /><div><strong>Cada um com o seu</strong><span>Favoritos, continuar assistindo, último canal e recentes separados por pessoa.</span></div></li>
-            <li><Icone nome="sync" tamanho={22} /><div><strong>Os mesmos perfis na TV e no celular</strong><span>O Saimo Connect leva os perfis e os dados de cada um entre os seus aparelhos.</span></div></li>
-            <li><Icone nome="shield" tamanho={22} /><div><strong>Perfil Kids com código</strong><span>Só títulos classificados até 12 anos. Sair do Kids e abrir os Ajustes pedem um código de 4 números.</span></div></li>
+            <li><Icone nome="sync" tamanho={22} /><div><strong>Os mesmos perfis na TV e no celular</strong><span>O Saimo Connect leva os perfis entre os aparelhos em casa; a Conta Saimo, opcional, leva de qualquer lugar.</span></div></li>
+            <li><Icone nome="shield" tamanho={22} /><div><strong>Perfil Kids com código</strong><span>Só títulos até a faixa escolhida: livre, 10, 12, 14 ou 16 anos. Sair do Kids e abrir os Ajustes pedem um código de 4 números.</span></div></li>
             <li><Icone nome="lock" tamanho={22} /><div><strong>Controle parental à vista</strong><span>No fim dos Ajustes, com senha que você troca. No Kids, nada adulto aparece nem com a senha.</span></div></li>
             <li><Icone nome="check" tamanho={22} /><div><strong>Ninguém perde nada</strong><span>Quem já usava o Saimo vira o perfil principal, com todos os favoritos e o progresso de antes.</span></div></li>
           </ul>
@@ -873,6 +873,7 @@ const TUDO: { g: Grupo; ic: string; t: string; d: string }[] = [
   { g: 'conectado', ic: 'controle', t: 'Celular vira controle', d: 'Setas, OK, voltar e volume da TV direto do celular, pelo Saimo Connect.' },
   { g: 'conectado', ic: 'link', t: 'Digite no celular', d: 'Links de lista e buscas sem sofrer com o teclado da TV.' },
   { g: 'conectado', ic: 'sync', t: 'Tudo sincronizado', d: 'Favoritos, onde você parou e suas listas passam de um aparelho para o outro.' },
+  { g: 'conectado', ic: 'usuario', t: 'Conta Saimo (opcional)', d: 'E-mail e senha, ou QR na TV: perfis, favoritos, onde parou, listas e addons iguais em qualquer lugar.' },
   { g: 'conectado', ic: 'cast', t: 'Chromecast e AirPlay', d: 'Mande o vídeo do celular, do Mac ou do navegador para a TV.' },
   { g: 'conectado', ic: 'box', t: 'Google TV integrado', d: 'Continuar assistindo e busca do próprio sistema, e links que abrem direto no canal.' },
   { g: 'conectado', ic: 'oculos', t: 'Óculos de realidade virtual', d: 'O app da TV roda em óculos Android, como o Meta Quest, com olhar e pinça.' },
@@ -882,10 +883,10 @@ const TUDO: { g: Grupo; ic: string; t: string; d: string }[] = [
   { g: 'casa', ic: 'link', t: 'M3U ou usuário e senha', d: 'Cole o link da lista ou o servidor do provedor. Usuário e senha só se a lista pedir.' },
   { g: 'casa', ic: 'lista', t: 'Até 10 listas', d: 'Por link ou arquivo, cada uma liga e desliga, e as de link se atualizam sozinhas.' },
   { g: 'casa', ic: 'usuario', t: 'Perfis para a casa toda', d: 'Até 10 perfis com avatar, cada um com os seus favoritos, onde parou e recentes.' },
-  { g: 'casa', ic: 'shield', t: 'Perfil Kids', d: 'Só filmes e séries classificados até 12 anos, nada adulto. Sair pede um código.' },
+  { g: 'casa', ic: 'shield', t: 'Perfil Kids', d: 'Só filmes e séries até a faixa que você escolher (padrão 12 anos), nada adulto. Sair pede um código.' },
   { g: 'casa', ic: 'lock', t: 'Controle parental', d: 'No fim dos Ajustes, com senha que você troca. No perfil Kids nunca libera.' },
   { g: 'casa', ic: 'shield', t: 'Endereços escondidos', d: 'A tela mostra Fonte 1, Fonte 2 e a qualidade. O endereço da sua lista não aparece.' },
-  { g: 'casa', ic: 'usuario', t: 'Sem conta e sem anúncio', d: 'Nada de cadastro, e-mail ou rastreio. Abriu, usou.' },
+  { g: 'casa', ic: 'usuario', t: 'Sem anúncio e sem obrigação de conta', d: 'Abriu, usou: nenhuma tela exige cadastro, e não há anúncios nem rastreio.' },
   { g: 'casa', ic: 'box', t: 'Leve até em aparelho simples', d: 'Pensado para TV Box de 1 GB de memória e para controle remoto sem botão de menu.' },
   { g: 'casa', ic: 'baixar', t: 'Lista de arquivo', d: 'Além do link, escolha um arquivo .m3u guardado no aparelho ou no computador.' },
   { g: 'casa', ic: 'usuario', t: 'Conta completa por usuário e senha', d: 'Cole o link com usuário e senha e o app lê os canais com as categorias do provedor.' },
@@ -983,6 +984,7 @@ const APPS: AppDetalhe[] = [
       'Fonte que não abre em 8 segundos é trocada sozinha',
       'Guia baixado em segundo plano e guardado por 6 horas',
       'Jogos do dia com placar e atalho para o canal',
+      'No Roku, o perfil Kids mostra canais, rádios e jogos, sem filmes e séries',
       'Rádios, busca com teclado e Zero Delay',
       'Lista digitada no teclado da TV ou enviada pelo celular',
       'Avisa quando há versão nova e onde baixar',
@@ -991,7 +993,7 @@ const APPS: AppDetalhe[] = [
   },
   {
     id: 'cel', nome: 'Celular e tablet Android', icone: 'phone',
-    requisitos: 'Celulares e tablets Android',
+    requisitos: 'Celulares e tablets com Android 7 ou mais novo',
     resumo: 'As suas listas no bolso, e o controle remoto e o fone da sua TV.',
     destaques: [
       'Até 10 perfis com avatar, perfil Kids e controle parental',
@@ -1007,6 +1009,18 @@ const APPS: AppDetalhe[] = [
       'Filtros por ano, idade, nota e ordem nos vídeos da sua lista',
     ],
     instalar: 'Baixe o APK na página de downloads e abra no celular.',
+  },
+  {
+    id: 'ios', nome: 'iPhone e iPad', icone: 'phone',
+    requisitos: 'iOS 17 ou mais novo · instalado pelo computador, sem App Store',
+    resumo: 'Primeira versão do app nativo, ainda com menos funções que a do Android.',
+    destaques: [
+      'Ao vivo com guia e filtro por lista',
+      'Filmes e séries das suas listas',
+      'Conta Saimo para trazer o que você já tem em outros aparelhos',
+      'Com Apple ID grátis, precisa reinstalar a cada 7 dias (regra da Apple)',
+    ],
+    instalar: 'Baixe o IPA na página de downloads e siga o passo a passo.',
   },
   {
     id: 'mac', nome: 'Mac', icone: 'laptop',
@@ -1286,9 +1300,9 @@ function Connect() {
         <span className="eyebrow rv"><i /> Saimo Connect</span>
         <h2 className="titulo-grande rv d1">Seu celular vira o <span className="grad">controle remoto.</span></h2>
         <p className="lead rv d2">
-          O Saimo Connect liga os seus aparelhos pela própria rede da sua casa. Sem conta, sem nuvem e sem servidor nosso no meio.
+          O Saimo Connect liga os seus aparelhos pela própria rede da sua casa: não precisa de conta nem passa por servidor nosso.
           Use o celular para navegar na TV, digitar links sem sofrer com o controle, escolher a fonte, o áudio e a legenda numa lista, ligar o timer,
-          ouvir o som da TV no seu fone e levar o que você assistia de um aparelho para outro. Funciona com a TV Box, o Mac, o Windows e o Linux.
+          ouvir o som da TV no seu fone e levar o que você assistia de um aparelho para outro. Completo com a TV Box, o Mac, o Windows e o Linux; Samsung, LG e Roku aceitam o celular como controle remoto.
         </p>
         <div className="connect-cena rv d3">
           <div className="connect-tv">
@@ -1361,13 +1375,14 @@ function Privacidade() {
         <div className="cadeado-flutua rv"><Icone nome="shield" tamanho={44} /></div>
         <h2 className="titulo-grande rv d1">Seus dados ficam <span className="grad">com você.</span></h2>
         <p className="lead rv d2">
-          O Saimo não pede conta, não mostra anúncios e não usa ferramentas de rastreio. Seus favoritos, o ponto em que você parou,
-          o código parental e as listas que você adicionou ficam guardados no seu aparelho, e só nele.
+          O Saimo não mostra anúncios e não usa ferramentas de rastreio. Sem conta, seus favoritos, o ponto em que você parou,
+          o código parental e as listas ficam só no seu aparelho. Se você criar a Conta Saimo, o que sincroniza fica guardado
+          criptografado no nosso servidor, e você pode apagar a conta quando quiser.
         </p>
         <div className="cartoes-priv">
-          <div className="rv d1"><b>0</b><span>contas e cadastros</span></div>
+          <div className="rv d1"><b>0</b><span>cadastros obrigatórios</span></div>
           <div className="rv d2"><b>0</b><span>anúncios e rastreadores</span></div>
-          <div className="rv d3"><b>100%</b><span>dos dados no seu aparelho</span></div>
+          <div className="rv d3"><b>1</b><span>botão para apagar a conta</span></div>
         </div>
         <div className="rv">
           <Link className="botao botao-vidro" to="/privacidade">Ler a Política de Privacidade <Icone nome="seta" tamanho={16} /></Link>
@@ -1412,14 +1427,15 @@ function Baixar() {
 const PERGUNTAS: [string, string][] = [
   ['O Saimo tem canais, filmes ou séries?', 'Não. O Saimo é um reprodutor: ele não traz, não hospeda e não distribui nenhum conteúdo. Você adiciona a sua própria lista (M3U ou usuário e senha) e o app a organiza e reproduz.'],
   ['Isso é pirataria?', 'Não. O Saimo é uma ferramenta, como um reprodutor de mídia. O que você assiste depende da lista que você mesmo coloca, e usar conteúdo sem ter direito a ele é de responsabilidade de quem usa, e contra os nossos Termos de Uso.'],
-  ['Preciso criar conta?', 'Não. Não existe cadastro, login nem e-mail. Abrir e usar.'],
+  ['Preciso criar conta?', 'Não. Tudo funciona sem cadastro. Quem quiser pode criar a Conta Saimo (e-mail e senha, em Ajustes) para ter os mesmos perfis, favoritos e listas em vários aparelhos.'],
+  ['O que é a Conta Saimo?', 'Um login opcional e gratuito. Ela guarda no nosso servidor, criptografados, os perfis, onde você parou, favoritos, listas (inclusive usuário e senha delas) e addons. Na TV dá para entrar lendo um QR com o celular, e a conta pode ser apagada em Ajustes a qualquer momento.'],
   ['O que é uma lista M3U ou "usuário e senha"?', 'M3U é um arquivo (ou link) com a relação de canais ou vídeos que você tem direito a assistir. Alguns provedores entregam servidor, usuário e senha (formato Xtream) em vez de um link. O Saimo aceita os dois, e só pede usuário e senha se a sua lista exigir.'],
-  ['Meus dados vão para algum servidor?', 'Seus favoritos, progresso e listas ficam no seu aparelho. Para tocar um vídeo, o app se conecta ao servidor da sua própria lista. Detalhes completos na Política de Privacidade.'],
-  ['O que é o Saimo Connect?', 'É a ponte entre os seus aparelhos dentro da sua rede doméstica: o celular vira controle remoto da TV, digita links por você e sincroniza favoritos e progresso. Não usa nuvem.'],
+  ['Meus dados vão para algum servidor?', 'Sem conta, favoritos, progresso e listas ficam no seu aparelho. Com a Conta Saimo, eles são guardados criptografados no nosso servidor para sincronizar. Para tocar um vídeo, o app se conecta ao servidor da sua própria lista. Detalhes na Política de Privacidade.'],
+  ['O que é o Saimo Connect?', 'É a ponte entre os seus aparelhos dentro da sua rede doméstica: o celular vira controle remoto da TV, digita links por você e sincroniza favoritos e progresso. O Connect não usa nuvem; para sincronizar fora de casa existe a Conta Saimo.'],
   ['Dá para ver dois canais ao mesmo tempo?', 'Sim, com a multi tela: dois canais lado a lado na TV Box, nas TVs Samsung e LG, no computador e no navegador. Você escolhe qual metade tem som, e cada uma troca de fonte sozinha se o sinal cair.'],
   ['Posso ouvir o som da TV no celular?', 'Pode. Com o Saimo Connect, o celular toca o som da TV acertado com a imagem, no fone ou no alto-falante, até com a tela apagada. Na multi tela, você escolhe ouvir a tela 1, a tela 2 ou as duas, e um ajuste compensa o atraso do fone Bluetooth.'],
   ['Funciona no Linux e em óculos VR?', 'Sim. No Linux há o AppImage, que roda em qualquer distribuição recente, e o .deb para Ubuntu, Debian e Mint. O app da TV Box também roda em óculos Android, como o Meta Quest.'],
-  ['Tem app para iPhone?', 'Está a caminho da App Store. Enquanto isso, o Saimo funciona no navegador do iPhone: no Safari, toque em Compartilhar › Adicionar à Tela de Início.'],
+  ['Tem app para iPhone?', 'Tem uma primeira versão para iPhone e iPad (iOS 17 ou mais novo), instalada pelo computador, sem App Store. Ainda faz menos que a do Android. Sem computador, use o Saimo pelo Safari: Compartilhar › Adicionar à Tela de Início.'],
   ['Como instalo na TV Box ou no Fire TV?', 'Instale o app Downloader pela loja do aparelho, abra e digite saimo-tv.com.br/tvbox. O download começa e é só confirmar a instalação.'],
   ['Quantas listas posso adicionar?', 'Até 10 na TV Box, no celular e no computador, cada uma podendo ser ligada e desligada. As de link se atualizam sozinhas a cada 12 horas e abrem mesmo sem internet.'],
   ['Por que um canal abre no app e não no navegador?', 'Alguns servidores só entregam o vídeo com um acesso que o navegador não consegue fazer, ou usam endereço http, que uma página segura não toca. Os apps falam direto com o servidor e abrem esses canais normalmente.'],
@@ -1427,7 +1443,7 @@ const PERGUNTAS: [string, string][] = [
   ['Como fico sabendo de versão nova?', 'O próprio app avisa, sem loja no meio. Na TV Box e no celular ele baixa e o Android pede para confirmar. No Mac ele baixa por trás e abre o DMG para você arrastar. No Windows e no Linux abre o download, e na Samsung, na LG e no Roku mostra onde baixar o pacote novo.'],
   ['Tem legenda?', 'Para filmes e séries da sua lista, o app busca legendas em português, inglês e espanhol, com ajuste de sincronia, sem cadastro.'],
   ['Dá para ter um perfil para cada pessoa?', 'Sim. São até 10 perfis, cada um com avatar, os seus favoritos, o que está assistindo e os recentes. As listas e os ajustes valem para todos, e o Saimo Connect leva os perfis entre a TV e o celular. Quem já usava o app vira o perfil principal, sem perder nada.'],
-  ['O que é o perfil Kids?', 'Um perfil para crianças: mostra só filmes e séries com classificação indicativa até 12 anos, esconde o que não tem classificação e nunca mostra conteúdo adulto. Para sair do Kids ou abrir os Ajustes nele, o app pede um código de 4 números escolhido por você.'],
+  ['O que é o perfil Kids?', 'Um perfil para crianças: mostra só filmes e séries dentro da faixa escolhida (livre, 10, 12, 14 ou 16 anos; 12 se não mudar), esconde o que não tem classificação e nunca mostra conteúdo adulto. No Roku ele esconde filmes e séries por inteiro. Para sair do Kids ou abrir os Ajustes nele, o app pede um código de 4 números escolhido por você.'],
   ['É grátis?', 'Sim, sem anúncios. O projeto é mantido por apoio voluntário de quem quer ajudar, e isso nunca é obrigatório.'],
 ];
 

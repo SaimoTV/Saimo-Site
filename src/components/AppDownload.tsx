@@ -370,7 +370,7 @@ export function AppDownload() {
       <main className="download-main">
         <section className="download-hero">
           <h1>Baixe o Saimo<span>TV</span></h1>
-          <p>Grátis e sem cadastro. Escolha onde vai assistir.</p>
+          <p>Grátis, sem cadastro obrigatório. Escolha onde vai assistir.</p>
           <p className="download-detected">Você está em: <strong>{deteccao.aparelho}</strong></p>
           {ultima && (
             <div className="release-pill-wrap">
