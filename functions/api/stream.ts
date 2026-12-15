@@ -8,6 +8,7 @@
  *   /api/stream?tipo=movie&id=533535
  *   /api/stream?tipo=series&id=194764&s=1&e=1&versao=dub
  */
+import { lerTextoCifrado } from '../_lib/cofre';
 
 /** Dado de fora (JSON de servidor, API nativa da TV): formato não garantido, quem lê confere. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -453,6 +454,18 @@ async function buscarAnimesFHD(
 // projeto (variável CATALOGO_FILMES no Cloudflare Pages), não neste código. Sem
 // ela, o relay segue com o que o provedor listou e não consulta catálogo.
 let CATALOGO_BASE = '';
+// Com o segredo do projeto, o catálogo é lido primeiro da lista cifrada (mix).
+let SEGREDO_LISTAS = '';
+
+async function lerDoCatalogo(arquivo: string): Promise<string | null> {
+  try {
+    const t = await lerTextoCifrado('https://mix-filmes.pages.dev/', decodeURIComponent(arquivo), SEGREDO_LISTAS);
+    if (t !== null) return t;
+  } catch { /* segue para o endereço aberto */ }
+  if (!CATALOGO_BASE) return null;
+  const r = await fetch(`${CATALOGO_BASE}/${arquivo}?t=${Date.now()}`);
+  return r.ok ? r.text() : null;
+}
 
 // As bases de filmes e séries vêm do indice.txt publicado, como nos apps:
 // nenhum endereço de fonte fica neste código.
@@ -460,12 +473,11 @@ let BASES_CACHE: Record<string, string> = {};
 let basesLidasEm = 0;
 
 async function carregarBases(): Promise<void> {
-  if (!CATALOGO_BASE) return;
   if (Object.keys(BASES_CACHE).length > 0 && Date.now() - basesLidasEm < 10 * 60 * 1000) return;
-  const res = await fetch(`${CATALOGO_BASE}/indice.txt`);
-  if (!res.ok) return;
+  const indice = await lerDoCatalogo('indice.txt');
+  if (indice === null) return;
   const bases: Record<string, string> = {};
-  for (const linha of (await res.text()).split('\n')) {
+  for (const linha of indice.split('\n')) {
     const m = /^base:\s*(\d+)\s+(\S+)/.exec(linha);
     if (m) bases[m[1]] = m[2];
   }
@@ -531,13 +543,11 @@ const FILMES_INEDITOS = new Set([
 ]);
 
 async function buscarNoCatalogo(id: string, isSerie: boolean, season: string, episode: string, versao: string): Promise<string | null> {
-  if (FILMES_INEDITOS.has(id) || !CATALOGO_BASE) return null;
+  if (FILMES_INEDITOS.has(id) || (!CATALOGO_BASE && !SEGREDO_LISTAS)) return null;
   await carregarBases().catch(() => {});
-  const CATALOG_BASE = CATALOGO_BASE;
   try {
-    const fichasRes = await fetch(`${CATALOG_BASE}/fichas.txt?t=${Date.now()}`);
-    if (!fichasRes.ok) return null;
-    const fichasTxt = await fichasRes.text();
+    const fichasTxt = await lerDoCatalogo('fichas.txt');
+    if (fichasTxt === null) return null;
     const prefixoTipo = isSerie ? 's' : 'f';
     let tituloAchado = '';
     for (const linha of fichasTxt.split('\n')) {
@@ -560,9 +570,8 @@ async function buscarNoCatalogo(id: string, isSerie: boolean, season: string, ep
     const l = (inicial >= 'A' && inicial <= 'Z') ? inicial : '%23';
 
     if (!isSerie) {
-      const fRes = await fetch(`${CATALOG_BASE}/filmes-${l}.txt?t=${Date.now()}`);
-      if (!fRes.ok) return null;
-      const fTxt = await fRes.text();
+      const fTxt = await lerDoCatalogo(`filmes-${l}.txt`);
+      if (fTxt === null) return null;
       const normAlvo = tituloAchado.toLowerCase().replace(/[^a-z0-9]/g, '');
       const anoAlvo = tituloAchado.match(/\((\d{4})\)/)?.[1];
       for (const linha of fTxt.split('\n')) {
@@ -588,10 +597,9 @@ async function buscarNoCatalogo(id: string, isSerie: boolean, season: string, ep
       }
     } else {
       // 1. Consulta series-${l}.txt para achar a parte do arquivo de episódios
-      const sIndexRes = await fetch(`${CATALOG_BASE}/series-${l}.txt`);
+      const sIndexTxt = await lerDoCatalogo(`series-${l}.txt`);
       let parte = '0';
-      if (sIndexRes.ok) {
-        const sIndexTxt = await sIndexRes.text();
+      if (sIndexTxt !== null) {
         const normAlvo = tituloAchado.toLowerCase().replace(/[^a-z0-9]/g, '');
         const baseAlvo = tituloAchado.split(' (')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
         for (const linha of sIndexTxt.split('\n')) {
@@ -607,9 +615,8 @@ async function buscarNoCatalogo(id: string, isSerie: boolean, season: string, ep
       }
 
       // 2. Lê series-${l}-${parte}.txt
-      const epRes = await fetch(`${CATALOG_BASE}/series-${l}-${parte}.txt`);
-      if (epRes.ok) {
-        const epTxt = await epRes.text();
+      const epTxt = await lerDoCatalogo(`series-${l}-${parte}.txt`);
+      if (epTxt !== null) {
         const normAlvo = tituloAchado.toLowerCase().replace(/[^a-z0-9]/g, '');
         const baseAlvo = tituloAchado.split(' (')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
         let dentroDoBloco = false;
@@ -852,8 +859,9 @@ async function testarNixplay(url: string): Promise<string | null> {
   }
 }
 
-export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string }> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<{ CATALOGO_FILMES?: string; CHAVE_LISTAS_SITE?: string }> = async ({ request, env }) => {
   CATALOGO_BASE = String(env?.CATALOGO_FILMES ?? '').trim().replace(/\/+$/, '');
+  SEGREDO_LISTAS = String(env?.CHAVE_LISTAS_SITE ?? '').trim();
   const url = new URL(request.url);
   const tipo = (url.searchParams.get('tipo') || url.searchParams.get('type') || 'movie').toLowerCase();
   let id = (url.searchParams.get('id') || '').trim();

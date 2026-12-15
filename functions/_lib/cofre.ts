@@ -36,12 +36,23 @@ async function abrirEnvelope(b: Uint8Array, segredo: string): Promise<Chaves | n
   return null;
 }
 
-/** O JSON de `base + arquivo`, lido da cópia cifrada. `null` se não der. */
-export async function lerJsonCifrado(base: string, arquivo: string, segredo: string | undefined, sinal?: AbortSignal): Promise<unknown> {
-  if (!segredo) return null;
+// As chaves de cada endereço ficam lembradas enquanto a função está quente.
+const lembradas = new Map<string, { chaves: Chaves; em: number }>();
+
+async function chavesDe(base: string, segredo: string, sinal?: AbortSignal): Promise<Chaves | null> {
+  const guardada = lembradas.get(base + segredo);
+  if (guardada && Date.now() - guardada.em < 10 * 60_000) return guardada.chaves;
   const k = await fetch(base + 'c/k', { signal: sinal });
   if (!k.ok) return null;
   const chaves = await abrirEnvelope(new Uint8Array(await k.arrayBuffer()), segredo);
+  if (chaves) lembradas.set(base + segredo, { chaves, em: Date.now() });
+  return chaves;
+}
+
+/** O texto de `base + arquivo`, lido da cópia cifrada. `null` se não der. */
+export async function lerTextoCifrado(base: string, arquivo: string, segredo: string | undefined, sinal?: AbortSignal): Promise<string | null> {
+  if (!segredo) return null;
+  const chaves = await chavesDe(base, segredo, sinal);
   if (!chaves) return null;
   const nome = [...new Uint8Array(await crypto.subtle.sign('HMAC', chaves.nomes, texto(arquivo))).slice(0, 16)]
     .map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -50,6 +61,10 @@ export async function lerJsonCifrado(base: string, arquivo: string, segredo: str
   const bytes = new Uint8Array(await r.arrayBuffer());
   if (!marca(bytes, 0, 'SX1\0')) return null;
   const gz = await abrirGcm(chaves.dados, bytes.slice(4), arquivo);
-  const claro = new Response(gz).body!.pipeThrough(new DecompressionStream('gzip'));
-  return new Response(claro).json();
+  return new Response(new Response(gz).body!.pipeThrough(new DecompressionStream('gzip'))).text();
+}
+
+export async function lerJsonCifrado(base: string, arquivo: string, segredo: string | undefined, sinal?: AbortSignal): Promise<unknown> {
+  const t = await lerTextoCifrado(base, arquivo, segredo, sinal);
+  return t === null ? null : JSON.parse(t);
 }
