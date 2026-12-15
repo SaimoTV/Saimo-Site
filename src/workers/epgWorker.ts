@@ -13,6 +13,7 @@
  * linha principal, a página congelava enquanto o guia era montado.
  */
 
+import { fetchDeLista } from '../services/cofre';
 import { decodeEntities, normalise } from '../utils/nomes';
 import type { TabelasGuia } from '../utils/guiaTabelas';
 
@@ -65,7 +66,8 @@ async function carregarCentral(url: string | undefined): Promise<GuiaCentral | n
   const tentar = async (alvo: string | undefined): Promise<GuiaCentral | null> => {
     if (!alvo) return null;
     try {
-      const r = await fetch(alvo);
+      // O guia central pode vir de um endereço cifrado: a base é o que vem antes do arquivo.
+      const r = await fetchDeLista(alvo, [alvo.replace(/[^/]*$/, '')]);
       if (!r.ok) return null;
       const d = await r.json() as GuiaCentral;
       return d && d.g && d.m && (Object.keys(d.g).length > 0 || Object.keys(d.m).length > 0) ? d : null;
@@ -79,7 +81,9 @@ async function carregarCentral(url: string | undefined): Promise<GuiaCentral | n
     central = await tentar(url.replace(/epg\.json(\?.*)?$/i, 'epg-leve.json$1'));
   }
   if (!central) {
-    central = (await tentar('https://canais-saimo.pages.dev/epg.json'))
+    central = (await tentar('https://mix-canais.pages.dev/epg.json'))
+      ?? (await tentar('https://mix-canais.pages.dev/epg-leve.json'))
+      ?? (await tentar('https://canais-saimo.pages.dev/epg.json'))
       ?? (await tentar('https://canais-saimo.pages.dev/epg-leve.json'))
       ?? (await tentar('https://saimo-canais.pages.dev/epg.json'))
       ?? (await tentar('https://saimo-canais.pages.dev/epg-leve.json'));

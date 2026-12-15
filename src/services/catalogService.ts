@@ -11,6 +11,7 @@
  * enquanto a lista nova não chega, para que uma rede ruim não custe os canais.
  */
 
+import { fetchDeLista } from './cofre';
 import type { Channel, ChannelSource } from '../types/channel';
 import { httpsFirst } from '../utils/sourceOrder';
 import { categoryOrder } from '../data/categorias';
@@ -286,7 +287,7 @@ function writeCache(cache: CachedCatalog): void {
 async function baixar(url: string): Promise<string> {
   const targetUrl = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
   try {
-    const response = await fetch(targetUrl, { cache: 'no-store' });
+    const response = await fetchDeLista(targetUrl, [linkCanais()], { cache: 'no-store' });
     if (response.ok) return await response.text();
   } catch {
     // Se falhar direto (bloqueio CORS, rede ou firewall), tenta via proxy do site

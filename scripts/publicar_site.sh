@@ -20,6 +20,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# O site publicado tem de abrir os endereços cifrados (mix): sem chave não publica.
+export SAIMO_CHAVES_OBRIGATORIAS=1
+
 export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-968be6f37516925498f07fe527c0f42d}"
 export XDG_CONFIG_HOME="${SAIMO_CF_CONFIG:-$HOME/Library/Application Support/SaimoTV/wrangler-97}"
 PROJETOS="${SAIMO_PROJETO_SITE:-saimo-tv}"

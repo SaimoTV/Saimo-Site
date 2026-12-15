@@ -11,6 +11,7 @@
  * canal de lugar.
  */
 
+import { fetchDeLista } from './cofre';
 import type { Program, ChannelEPG, CurrentProgram } from '../types/epg';
 import type { Channel } from '../types/channel';
 import { normalise } from '../utils/nomes';
@@ -203,7 +204,7 @@ async function carregarTabelas(): Promise<TabelasGuia> {
   } catch { /* sem cache */ }
   let texto = guardado;
   try {
-    const r = await fetch(`${base}guia.txt`, { cache: 'no-store' });
+    const r = await fetchDeLista(`${base}guia.txt`, [base], { cache: 'no-store' });
     if (r.ok) {
       texto = await r.text();
       try { localStorage.setItem(CACHE_TABELAS, JSON.stringify({ base, texto })); } catch { /* sem cache */ }

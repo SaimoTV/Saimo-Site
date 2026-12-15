@@ -42,3 +42,6 @@ restritos.txt
 
 # Chave das listas cifradas, gerada no build.
 tv-native/src/core/chavesListas.ts
+
+# Chave das listas cifradas do site, gerada no build.
+src/services/chavesListas.ts

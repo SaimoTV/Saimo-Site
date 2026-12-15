@@ -11,6 +11,7 @@
  * o arquivo .srt (~40 KB) só vem quando a pessoa escolhe uma legenda.
  */
 
+import { fetchDeLista } from './cofre';
 import { linkFilmes } from './listas';
 import { getEnabledAddons } from './addons';
 import { fetchSubtitlesFromAddons, resolveTmdbToImdb } from '../utils/addonClient';
@@ -54,7 +55,7 @@ function fragmentoDe(tipo: 'f' | 's', tmdb: number): Promise<Map<number, string>
   const nome = `${VOD}${arquivoDoFragmento}`;
   let pronto = fragmentos.get(nome);
   if (!pronto) {
-    pronto = fetch(`${VOD}imdb/${arquivoDoFragmento}.txt`)
+    pronto = fetchDeLista(`${VOD}imdb/${arquivoDoFragmento}.txt`, [VOD])
       .then((r) => (r.ok ? r.text() : ''))
       .then((texto) => {
         const mapa = new Map<number, string>();

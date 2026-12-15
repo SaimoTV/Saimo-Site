@@ -10,6 +10,7 @@
  * No armazenamento do navegador: valor ausente = padrão; texto vazio guardado
  * = lista desligada de propósito (estado vazio, nenhum pedido de rede).
  */
+import { fetchDeLista } from './cofre';
 import { useSyncExternalStore } from 'react';
 import { normalizarEndereco, resolverEndereco } from '../utils/enderecoLista';
 
@@ -82,7 +83,7 @@ export async function testarEndereco(lista: Lista, base: string): Promise<boolea
   const controle = new AbortController();
   const limite = window.setTimeout(() => controle.abort(), 12_000);
   try {
-    const r = await fetch(`${base}${ARQUIVO_DE_TESTE[lista]}`, { cache: 'no-store', signal: controle.signal });
+    const r = await fetchDeLista(`${base}${ARQUIVO_DE_TESTE[lista]}`, [base], { cache: 'no-store', signal: controle.signal });
     return r.status === 200;
   } catch {
     return false;

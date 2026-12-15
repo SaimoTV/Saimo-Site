@@ -15,6 +15,7 @@
 /** Dado de fora (JSON de servidor, API nativa da TV): formato não garantido, quem lê confere. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
+import { lerJsonCifrado } from './_lib/cofre';
 import { origemPermitida, recusarOrigem } from './_lib/origem';
 
 
@@ -166,25 +167,36 @@ interface EpgCentral {
 let central: EpgCentral | null = null;
 let centralEmVoo: Promise<EpgCentral | null> | null = null;
 
-async function gradeCentral(agora: number): Promise<EpgCentral | null> {
+/** Lê um JSON publicado na lista de canais: primeiro o cifrado (mix), depois os abertos. */
+async function lerDaLista(arquivo: string, segredo: string | undefined): Promise<unknown> {
+  const fontes: ((sinal: AbortSignal) => Promise<unknown>)[] = [
+    (sinal) => lerJsonCifrado('https://mix-canais.pages.dev/', arquivo, segredo, sinal),
+    ...['https://canais-saimo.pages.dev/', 'https://saimo-canais.pages.dev/'].map((base) => async (sinal: AbortSignal) => {
+      const r = await fetch(base + arquivo, { signal: sinal });
+      return r.ok ? r.json() : null;
+    }),
+  ];
+  for (const ler of fontes) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const d = await ler(ctrl.signal).finally(() => clearTimeout(t));
+      if (d) return d;
+    } catch { /* tenta a próxima */ }
+  }
+  return null;
+}
+
+async function gradeCentral(agora: number, segredo: string | undefined): Promise<EpgCentral | null> {
   if (central && agora - central.em < 10 * 60_000) return central;
   if (centralEmVoo) return centralEmVoo;
   centralEmVoo = (async () => {
-    for (const url of [
-      'https://canais-saimo.pages.dev/epg-esportes.json',
-      'https://canais-saimo.pages.dev/epg-leve.json',
-    ]) {
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
-        const r = await fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(t));
-        if (!r.ok) continue;
-        const d = (await r.json()) as { g?: EpgCentral['g']; m?: EpgCentral['m'] };
-        if (d?.m || d?.g) {
-          central = { em: Date.now(), g: d.g ?? {}, m: d.m ?? {} };
-          return central;
-        }
-      } catch { /* tenta próximo */ }
+    for (const arquivo of ['epg-esportes.json', 'epg-leve.json']) {
+      const d = (await lerDaLista(arquivo, segredo)) as { g?: EpgCentral['g']; m?: EpgCentral['m'] } | null;
+      if (d?.m || d?.g) {
+        central = { em: Date.now(), g: d.g ?? {}, m: d.m ?? {} };
+        return central;
+      }
     }
     return null;
   })().finally(() => { centralEmVoo = null; });
@@ -410,33 +422,25 @@ function slugsCanalRedeFlix(ch: RedeFlixCanal): string[] {
   return [...(SLUGS_REDEFLIX[nomeSlug] ?? [nomeSlug])];
 }
 
-async function jogosRedeFlix(agora: number): Promise<EventoSaida[]> {
+async function jogosRedeFlix(agora: number, segredo: string | undefined): Promise<EventoSaida[]> {
   let raw: { games?: RedeFlixJogo[] } | null = null;
-  // Prioriza o agregador unificado (365Scores + EmbedTV + RedeFlix) hospedado no Pages
-  for (const url of [
-    'https://canais-saimo.pages.dev/eventos-redeflix.json',
-    'https://saimo-canais.pages.dev/eventos-redeflix.json',
-    'https://redeflixapi.cfd/list-games-ids.json',
-  ]) {
+  // O agregador unificado (365Scores + EmbedTV + RedeFlix) da lista de canais; sem ele, a origem.
+  raw = (await lerDaLista('eventos-redeflix.json', segredo)) as { games?: RedeFlixJogo[] } | null;
+  if (!raw?.games) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 5000);
-      const r = await fetch(url, {
+      const r = await fetch('https://redeflixapi.cfd/list-games-ids.json', {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
           Accept: 'application/json',
         },
         signal: ctrl.signal,
       }).finally(() => clearTimeout(t));
-      if (!r.ok) continue;
-      const j = (await r.json()) as { games?: RedeFlixJogo[] };
-      if (Array.isArray(j?.games)) {
-        raw = j;
-        break;
-      }
-    } catch { /* tenta espelho */ }
+      if (r.ok) raw = await r.json();
+    } catch { /* sem jogos desta fonte */ }
   }
-  if (!raw?.games?.length) return [];
+  if (!raw?.games) return [];
 
   const saida: EventoSaida[] = [];
   for (const g of raw.games) {
@@ -555,7 +559,7 @@ function mesmoJogo(a: EventoSaida, b: EventoSaida): boolean {
   return direto || invertido;
 }
 
-export const onRequestGet: PagesFunction = async (ctx) => {
+export const onRequestGet: PagesFunction<{ CHAVE_LISTAS_SITE?: string }> = async (ctx) => {
   // Site que copia o Saimo não usa a nossa agenda.
   if (!origemPermitida(ctx.request)) return recusarOrigem();
   // A agenda inteira fica 60 s no cache da borda: com muitos apps abertos, só um
@@ -566,7 +570,7 @@ export const onRequestGet: PagesFunction = async (ctx) => {
     const salvo = await cache.match(chave).catch(() => undefined);
     if (salvo) return salvo;
   }
-  const resposta = await montarAgenda();
+  const resposta = await montarAgenda(ctx.env?.CHAVE_LISTAS_SITE);
   if (cache) {
     const copia = resposta.clone();
     copia.headers.set('Cache-Control', 'public, max-age=60');
@@ -575,9 +579,9 @@ export const onRequestGet: PagesFunction = async (ctx) => {
   return resposta;
 };
 
-async function montarAgenda(): Promise<Response> {
+async function montarAgenda(segredo: string | undefined): Promise<Response> {
   const agora = Date.now();
-  const [doc, rfJogos] = await Promise.all([gradeCentral(agora), jogosRedeFlix(agora)]);
+  const [doc, rfJogos] = await Promise.all([gradeCentral(agora, segredo), jogosRedeFlix(agora, segredo)]);
   const grades = new Map<string[], Programa[]>();
   const mapear = (lista?: [number, number, string, string?][]) =>
     (lista ?? [])

@@ -8,6 +8,7 @@
  *
  * Episódio N = base + pasta + "/episode-" + N com três dígitos + ".mp4".
  */
+import { fetchDeLista } from './cofre';
 import { linkFilmes } from './listas';
 
 export interface Novelinha {
@@ -29,7 +30,7 @@ export function carregarNovelinhas(): Promise<{ base: string; lista: Novelinha[]
   if (!endereco) return Promise.resolve({ base: '', lista: [] });
   if (pedido && pedidoDe === endereco) return pedido;
   pedidoDe = endereco;
-  pedido = fetch(`${endereco}novelinhas.txt`)
+  pedido = fetchDeLista(`${endereco}novelinhas.txt`, [endereco])
     .then((r) => (r.ok ? r.text() : ''))
     .then((texto) => {
       let base = '';

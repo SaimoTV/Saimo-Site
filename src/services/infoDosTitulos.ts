@@ -3,6 +3,7 @@
  * para os filtros do On Demand. Vem de `detalhes.txt` (gerar_detalhes.py, do
  * TMDB), lido uma vez por visita.
  */
+import { fetchDeLista } from './cofre';
 import { linkFilmes } from './listas';
 
 export interface Detalhe {
@@ -23,7 +24,7 @@ export function carregarDetalhes(): Promise<Detalhes> {
   if (pedido) return pedido;
   const base = linkFilmes();
   if (!base) return Promise.resolve(new Map());
-  pedido = fetch(`${base}detalhes.txt`)
+  pedido = fetchDeLista(`${base}detalhes.txt`, [base])
     .then((r) => (r.ok ? r.text() : ''))
     .then((texto) => {
       const mapa: Detalhes = new Map();

@@ -5,6 +5,7 @@
  * A última lista baixada fica em disco para a tela abrir na hora, e a do
  * repositório é buscada por trás.
  */
+import { fetchDeLista } from './cofre';
 import { linkCanais } from './listas';
 
 export interface Radio {
@@ -57,7 +58,7 @@ export async function baixar(): Promise<Radio[] | null> {
   const base = linkCanais();
   if (!base) return null;
   try {
-    const r = await fetch(`${base}radios.txt`);
+    const r = await fetchDeLista(`${base}radios.txt`, [base]);
     if (!r.ok) return null;
     const texto = await r.text();
     const lista = ler(texto);

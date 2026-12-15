@@ -4,8 +4,8 @@
   "version": "3.6.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build && bash scripts/tv_para_site.sh",
+    "dev": "node scripts/chaves_site.mjs && vite",
+    "build": "node scripts/chaves_site.mjs && tsc -b && vite build && bash scripts/tv_para_site.sh",
     "lint": "eslint .",
     "preview": "vite preview"
   },

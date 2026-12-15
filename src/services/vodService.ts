@@ -14,6 +14,7 @@
  * torna a busca confiável o bastante para usar sem checagem manual.
  */
 
+import { fetchDeLista } from './cofre';
 import { filtrarKids, ehKids } from '../perfis/kids';
 import { linkFilmes } from './listas';
 import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasListas';
@@ -126,7 +127,7 @@ function arquivo(nome: string): Promise<string | null> {
   if (existente) return existente;
 
   const sep = nome.includes('?') ? '&' : '?';
-  const promessa = fetch(`${BASE}${nome}${sep}v=${Math.floor(Date.now() / 300_000)}`)
+  const promessa = fetchDeLista(`${BASE}${nome}${sep}v=${Math.floor(Date.now() / 300_000)}`, [BASE])
     .then((r) => (r.ok ? r.text() : null))
     .catch(() => null)
     .then((texto) => {
@@ -612,8 +613,9 @@ async function colecaoBruto(tipo: ColecaoVod): Promise<SerieColecao[]> {
   // Estas duas listas são atualizadas semanalmente. O raw do GitHub aceita
   // cache agressivo e chegava a mostrar por horas a classificação anterior
   // (anime dentro de Doramas) mesmo depois do arquivo já ter sido corrigido.
-  const promessa = fetch(
+  const promessa = fetchDeLista(
     `${BASE}redeflix/links-${tipo}.txt?v=${Math.floor(Date.now() / 60_000)}`,
+    [BASE],
     { cache: 'no-store' },
   )
     .then((r) => {

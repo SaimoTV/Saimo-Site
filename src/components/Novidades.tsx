@@ -3,6 +3,7 @@
  * acervo (11h e 18h), com data, hora e capa. Página só de consulta, sem link
  * em lugar nenhum: o endereço é /novidades.
  */
+import { fetchDeLista } from '../services/cofre';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useListas } from '../services/listas';
@@ -132,7 +133,7 @@ export function Novidades() {
     let vivo = true;
     // Sem endereço de filmes não há o que buscar.
     if (!filmes) return () => { vivo = false; robo.remove(); };
-    fetch(`${filmes}novidades.json`, { cache: 'no-cache' })
+    fetchDeLista(`${filmes}novidades.json`, [filmes], { cache: 'no-cache' })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error('http'))))
       .then((d: Arquivo) => vivo && setDados(d))
       .catch(() => vivo && setErro(true));
