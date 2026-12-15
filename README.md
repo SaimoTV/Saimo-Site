@@ -28,7 +28,7 @@ interface real (`TelaDoApp.tsx`: Início, Ao vivo e On Demand, com lista de
 demonstração), mais `/formato` (formato de lista do Saimo: canais, EPG, acervo, animes, doramas, novelas, novelinhas, coleções e a pasta do Roku; cópia do `docs/formato-saimo.md` do SaimoPlayer), `/privacidade`, `/termos`, `/conteudo`, `/exclusao-de-dados` e `/suporte`. O e-mail de
 contato e o responsável legal ficam em `src/landing/config.ts`. A aba iPhone de `/app`
 oferece o IPA (instalação pelo computador). A aba Linux oferece o AppImage (x86_64, ou ARM quando o
-navegador se anuncia ARM) e, embaixo, o `.deb` e os pacotes de ARM. Os links de download e os
+navegador se anuncia ARM) e, embaixo, o `.deb` e os pacotes de ARM. A aba Fire TV (Vega OS) oferece o `.vpkg` (`SaimoTV-Vega.vpkg`, atalho `/vega`) com os passos pelo Vega SDK. As abas TV Box, Celular e Roku trazem também o botão da loja oficial (`loja` em `AppDownload.tsx`: Google Play já no ar; Roku só depois de 16/12/2026 17:00 PT, campo `desde`). Os links de download e os
 atalhos `/tvbox`, `/celular`, `/mac`, `/windows`, `/linux`, `/linux-arm`, `/samsung` e `/lg` saem dos anexos da última
 release de [`SaimoTV/saimo-downloads`](https://github.com/SaimoTV/saimo-downloads/releases/latest),
 lidos na hora; o [`versao.json`](https://github.com/SaimoTV/saimo-downloads/releases/latest/download/versao.json) só informa a versão. Desde a 2.8.0 o endereço de fábrica de quem nunca escolheu fica gravado (`localStorage` no site, `Storage.guardarLinksDeFabrica` na TV).

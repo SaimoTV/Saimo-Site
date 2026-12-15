@@ -17,6 +17,7 @@ const ARQUIVO: Record<string, string> = {
   tizen: 'SaimoTV-Samsung.wgt',
   webos: 'SaimoTV-LG.ipk',
   roku: 'SaimoTV-Roku.zip',
+  vega: 'SaimoTV-Vega.vpkg',
   linux: 'SaimoTV-Linux-x86_64.AppImage',
   'linux-arm64': 'SaimoTV-Linux-aarch64.AppImage',
 };

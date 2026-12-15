@@ -23,7 +23,7 @@ import './AppDownload.css';
 /** Código do Saimo TV no app Downloader (AFTVnews): digitar no lugar do endereço. */
 const CODIGO_DOWNLOADER = '1506768';
 
-type AppId = 'tvbox' | 'cell' | 'roku' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
+type AppId = 'tvbox' | 'cell' | 'roku' | 'vega' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
 
 interface App {
   id: AppId;
@@ -38,7 +38,13 @@ interface App {
   passos: { titulo: string; texto: string }[];
   /** Ainda não foi lançado: a aba mostra o aviso "em breve" em vez do download. */
   emBreve?: boolean;
+  /** Loja oficial onde o app já está: aparece como segunda opção, ao lado do download direto. */
+  loja?: { nome: string; url: string; /** ISO UTC: o botão só aparece depois dessa hora (publicação agendada). */ desde?: string };
 }
+
+const PLAY = { nome: 'Google Play', url: 'https://play.google.com/store/apps/details?id=com.saimo.tv' };
+// Roku: abre a página "adicionar canal" da conta Roku com o código do canal (5MQPXMM); publicação agendada para 16/12/2026 17:00 (PT).
+const ROKU_LOJA = { nome: 'Roku Channel Store', url: 'https://my.roku.com/account/add?channel=5MQPXMM', desde: '2026-12-17T01:00:00Z' };
 
 /** Versão da comunidade para TVs LG com webOS 3.x (Chromium 38), num release fixo (não é o "latest"). */
 const LG_ANTIGA = 'https://github.com/SaimoTV/saimo-downloads/releases/download/lg-webos3/SaimoTV-LG-webOS3.ipk';
@@ -62,6 +68,7 @@ const APPS: App[] = [
   },
   {
     id: 'tvbox',
+    loja: PLAY,
     aba: 'TV Box / Android TV',
     titulo: 'Saimo TV para TV Box / Android TV',
     subtitulo: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android',
@@ -78,6 +85,7 @@ const APPS: App[] = [
   },
   {
     id: 'cell',
+    loja: PLAY,
     aba: 'Celular',
     titulo: 'Saimo TV para celular',
     subtitulo: 'Celulares e tablets Android',
@@ -94,6 +102,7 @@ const APPS: App[] = [
   },
   {
     id: 'roku',
+    loja: ROKU_LOJA,
     aba: 'Roku',
     titulo: 'Saimo TV para Roku',
     subtitulo: 'TVs Roku (TCL, AOC, Philips, Philco, Semp…) e aparelhos Roku Express / Premiere / Streaming Stick',
@@ -106,6 +115,23 @@ const APPS: App[] = [
       { titulo: 'Baixe o pacote do canal', texto: 'Clique no botão acima para baixar o arquivo SaimoTV-Roku.zip no computador ou celular.' },
       { titulo: 'Acesse o instalador da TV', texto: 'No navegador do computador ou celular na mesma rede Wi-Fi, acesse http://IP-DA-TV (ex: http://192.168.1.50). Digite o usuário rokudev e a senha que você definiu.' },
       { titulo: 'Envie e instale', texto: 'Na página do Roku, clique em “Upload”, selecione o SaimoTV-Roku.zip e clique em “Install”. O Saimo TV abrirá instantaneamente na sua TV!' },
+    ],
+  },
+  {
+    id: 'vega',
+    aba: 'Fire TV (Vega OS)',
+    titulo: 'Saimo TV para Fire TV com Vega OS',
+    subtitulo: 'Fire TV Stick 4K Select e os outros Fire TV novos que rodam Vega OS (sem Android). No Fire TV com Android, use o APK da aba TV Box',
+    arquivo: 'SaimoTV-Vega.vpkg',
+    atalho: '/vega',
+    botao: 'Baixar para Fire TV (Vega)',
+    requisitos: ['Fire TV com Vega OS (ex.: Fire TV Stick 4K Select)', 'Computador com macOS ou Linux e o Vega SDK da Amazon instalado', 'Fire TV e computador na mesma rede Wi-Fi (ou ligados por USB)'],
+    passos: [
+      { titulo: 'Ative o modo desenvolvedor na Fire TV', texto: 'Em Configurações › Minha Fire TV › Sobre, selecione o nome do aparelho 7 vezes até aparecer “Você é um desenvolvedor”. Depois, em Opções do desenvolvedor, ligue a Depuração ADB e anote o IP em Sobre › Rede.' },
+      { titulo: 'Instale o Vega SDK no computador', texto: 'Siga o guia “Vega SDK” da Amazon em developer.amazon.com/docs/vega (grátis, exige uma conta de desenvolvedor). Ele traz o comando vega.' },
+      { titulo: 'Baixe o pacote', texto: 'Clique no botão acima para baixar o SaimoTV-Vega.vpkg no computador.' },
+      { titulo: 'Conecte e instale', texto: 'Conecte o computador à Fire TV como o guia da Amazon descreve (USB ou Wi-Fi), confirme com “vega device list” e rode: vega device install-app -p SaimoTV-Vega.vpkg. Abra o Saimo TV na lista de apps da Fire TV.' },
+      { titulo: 'Atualizações', texto: 'Este pacote não se atualiza sozinho: quando sair versão nova, baixe e instale de novo por cima. Quando o Saimo TV for aprovado na Amazon Appstore, a instalação passa a ser direto pela loja da Fire TV.' },
     ],
   },
   {
@@ -252,7 +278,7 @@ function detectar(): Deteccao {
   return { recomendado: null, aparelho, aviso: null };
 }
 
-const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', ios: 'ios', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos', roku: 'roku' };
+const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', ios: 'ios', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos', roku: 'roku', vega: 'vega' };
 
 /** O navegador conta quando o Linux é ARM (Raspberry Pi, notebooks ARM). */
 function linuxArm(): boolean {
@@ -293,6 +319,9 @@ function Icone({ id }: { id: AppId }) {
         <path d="M9.5 8h2.5a2 2 0 0 1 0 4H9.5V8Zm2.5 4 2 3" />
       </svg>
     );
+  }
+  if (id === 'vega') {
+    return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="m9 8 3 5 3-5" /></svg>;
   }
   if (id === 'samsung' || id === 'lg') {
     return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4M9 10.5l2 2 4-4" /></svg>;
@@ -338,7 +367,9 @@ export function AppDownload() {
   const ultima = atualizacoes[0] ?? null;
   const relativoUltima = ultima ? tempoRelativo(ultima.publicadoEm) : '';
 
-  const app = APPS.find(a => a.id === aba)!;
+  // A aba do Vega só existe quando o release traz o .vpkg (senão o botão ficaria morto).
+  const apps = APPS.filter(a => a.id !== 'vega' || lancamento?.arquivos.vega);
+  const app = apps.find(a => a.id === aba) ?? apps[0];
   const linkCurto = `${window.location.host}${app.atalho}`;
   const plataforma = app.id === 'linux' && linuxArm() ? 'linux-arm64' : PLATAFORMA[app.id];
   const arquivo = plataforma ? lancamento?.arquivos[plataforma] : undefined;
@@ -401,7 +432,7 @@ export function AppDownload() {
         </section>
 
         <div className="download-tabs" role="tablist" aria-label="Escolha o aparelho">
-          {APPS.map(a => (
+          {apps.map(a => (
             <button
               key={a.id}
               role="tab"
@@ -459,6 +490,18 @@ export function AppDownload() {
             >
               <span>{estado === 'carregando' ? 'Carregando…' : 'Não consegui buscar o download. Tentar novamente'}</span>
             </button>
+          )}
+          {!app.emBreve && app.loja && (!app.loja.desde || Date.now() >= Date.parse(app.loja.desde)) && (
+            <a
+              className="download-button download-button-loja"
+              href={app.loja.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-focusable="true"
+              data-focus-key="download-loja"
+            >
+              <span>Instalar pela {app.loja.nome}</span>
+            </a>
           )}
           {!app.emBreve && detalhes && (
             <p className="download-meta">

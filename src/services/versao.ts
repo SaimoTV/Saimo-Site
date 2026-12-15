@@ -13,7 +13,7 @@
  * verdade para baixar.
  */
 
-export type Plataforma = 'tvbox' | 'celular' | 'mac' | 'windows' | 'tizen' | 'webos' | 'roku' | 'ios'
+export type Plataforma = 'tvbox' | 'celular' | 'mac' | 'windows' | 'tizen' | 'webos' | 'roku' | 'vega' | 'ios'
   | 'linux' | 'linux-arm64' | 'linux-deb' | 'linux-deb-arm64';
 
 export interface ArquivoApp {
@@ -43,7 +43,7 @@ export const URL_VERSAO =
 /** Última release do repositório, com o nome e o endereço de cada anexo. */
 export const URL_RELEASE = `https://api.github.com/repos/${REPO_DOWNLOADS}/releases/latest`;
 
-const PLATAFORMAS: Plataforma[] = ['tvbox', 'celular', 'mac', 'windows', 'tizen', 'webos', 'roku', 'ios', 'linux', 'linux-arm64'];
+const PLATAFORMAS: Plataforma[] = ['tvbox', 'celular', 'mac', 'windows', 'tizen', 'webos', 'roku', 'vega', 'ios', 'linux', 'linux-arm64'];
 
 /** Nome do anexo de cada plataforma dentro do release. */
 const PLATAFORMA_DO_ARQUIVO: Record<string, Plataforma> = {
@@ -55,6 +55,7 @@ const PLATAFORMA_DO_ARQUIVO: Record<string, Plataforma> = {
   'SaimoTV-Samsung.wgt': 'tizen',
   'SaimoTV-LG.ipk': 'webos',
   'SaimoTV-Roku.zip': 'roku',
+  'SaimoTV-Vega.vpkg': 'vega',
   'SaimoTV-iOS.ipa': 'ios',
   'SaimoTV-Linux-x86_64.AppImage': 'linux',
   'SaimoTV-Linux-aarch64.AppImage': 'linux-arm64',

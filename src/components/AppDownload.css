@@ -1160,3 +1160,12 @@ button.download-button:disabled {
     animation: none;
   }
 }
+
+/* Segunda opção: instalar pela loja oficial (Google Play, Roku). */
+.download-button-loja {
+  margin-top: 10px;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  box-shadow: none;
+}

@@ -1,7 +1,7 @@
 /**
  * Quem pode usar as funções do site (proxy, eventos).
  *
- * Os apps (celular, TV Box, Mac, Windows, Roku) não mandam `Origin`: passam.
+ * Os apps (celular, TV Box, Mac, Windows, Roku, Vega) não mandam `Origin`: passam.
  * As TVs Samsung e LG rodam de arquivo local (`Origin: null` ou `file://`):
  * passam. Pelo navegador, só o site do Saimo (saimo-tv.com.br e os endereços
  * do Pages) e o teste local. Qualquer outro site que copie o Saimo (ex.:
