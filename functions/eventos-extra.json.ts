@@ -423,7 +423,7 @@ function slugsCanalRedeFlix(ch: RedeFlixCanal): string[] {
 }
 
 async function jogosRedeFlix(agora: number, segredo: string | undefined): Promise<EventoSaida[]> {
-  let raw: { games?: RedeFlixJogo[] } | null = null;
+  let raw: { games?: RedeFlixJogo[] } | null;
   // O agregador unificado (365Scores + EmbedTV + RedeFlix) da lista de canais; sem ele, a origem.
   raw = (await lerDaLista('eventos-redeflix.json', segredo)) as { games?: RedeFlixJogo[] } | null;
   if (!raw?.games) {
