@@ -171,6 +171,11 @@ Regras do QA da LG (reprovado em 07/12/2026 por "App icon background is not a so
 - VOLTAR na primeira tela (Início, boas-vindas, escolha de perfil ao abrir) leva à Home da TV num
   toque só (`Platform.voltarParaInicioDaTv`, `PalmSystem.platformBack()`), exigido no webOS 23–25.
 
+## Smart TVs: foco e teclas coloridas
+
+- O foco da TV é só a classe `nav-focused`: o elemento não tem o foco do navegador. Ação de tecla num cartão (vermelho remove, verde/amarelo marca) se ouve no evento `nav-key`, disparado pelo `SpatialNav`, nunca em `keydown` no elemento.
+- Tela sobreposta fora de uma `.tv-screen` (boas-vindas) precisa de `SpatialNav.setTrap`, senão as setas não andam nela.
+
 ## Smart TVs: avançar, voltar e começar do início
 
 - O player de filme e série tem o botão **Do início**, que volta o título ou o episódio para o começo.

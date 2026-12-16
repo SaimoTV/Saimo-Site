@@ -107,6 +107,19 @@ export class SpatialNav {
       return true;
     }
 
+    // Teclas de ação do cartão (vermelho 403, verde 404, amarelo 405, Delete, R, M): o foco
+    // aqui é só uma classe, o elemento não tem o foco do navegador e nunca receberia o keydown.
+    const focado = this.currentElement;
+    if (focado && focado.offsetParent !== null && (digitando === null || digitando.tagName !== 'INPUT')
+        && [403, 404, 405, 46, 82, 77].indexOf(key) !== -1) {
+      const acao = new CustomEvent('nav-key', { detail: key, cancelable: true });
+      if (!focado.dispatchEvent(acao)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return true;
+      }
+    }
+
     let dir: Direction | null = null;
     if (key === 38) dir = 'up';
     else if (key === 40) dir = 'down';

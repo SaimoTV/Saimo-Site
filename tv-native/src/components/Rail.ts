@@ -122,22 +122,22 @@ export class Rail {
       }
 
       if (card.onRemove) {
-        cardEl.addEventListener('keydown', (e: KeyboardEvent) => {
-          // Botão vermelho (403), Delete (46), Backspace (8) ou R (82) remove da fila
-          if (e.keyCode === 403 || e.keyCode === 46 || e.keyCode === 8 || e.keyCode === 82) {
+        cardEl.addEventListener('nav-key', (e) => {
+          // Botão vermelho (403), Delete (46) ou R (82) remove da fila
+          const tecla = (e as CustomEvent<number>).detail;
+          if (tecla === 403 || tecla === 46 || tecla === 82) {
             e.preventDefault();
-            e.stopPropagation();
             card.onRemove?.();
           }
         });
       }
 
       if (card.onMarcar) {
-        cardEl.addEventListener('keydown', (e: KeyboardEvent) => {
+        cardEl.addEventListener('nav-key', (e) => {
           // Verde (404), amarelo (405) ou M (77): marca ou desmarca como assistido
-          if (e.keyCode === 404 || e.keyCode === 405 || e.keyCode === 77) {
+          const tecla = (e as CustomEvent<number>).detail;
+          if (tecla === 404 || tecla === 405 || tecla === 77) {
             e.preventDefault();
-            e.stopPropagation();
             card.onMarcar?.();
           }
         });

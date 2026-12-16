@@ -20,7 +20,7 @@ export function mostrarBoasVindas(aoTerminar: () => void): void {
 
   const fundo = document.createElement('div');
   fundo.className = 'tv-boasvindas';
-  const terminar = () => { fundo.remove(); aoTerminar(); };
+  const terminar = () => { SpatialNav.setTrap(null); fundo.remove(); aoTerminar(); };
 
   const tela = () => {
     fundo.innerHTML = `
@@ -56,4 +56,7 @@ export function mostrarBoasVindas(aoTerminar: () => void): void {
 
   document.body.appendChild(fundo);
   tela();
+  // A tela fica por cima de tudo: sem prender o foco nela, as setas iam para o que está atrás
+  // e não se chegava a "Entrar sem login" (só dava para entrar pelo QR code).
+  SpatialNav.setTrap(fundo);
 }
