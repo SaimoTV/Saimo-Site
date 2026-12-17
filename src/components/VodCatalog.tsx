@@ -54,6 +54,7 @@ import {
   capaDaFicha,
   semAno,
   idDaFicha,
+  reencontrar,
   tituloDoId,
   colecao,
   destaques,
@@ -604,8 +605,11 @@ export function VodCatalog({
   }, [generos]);
 
   const abrirItemDestaque = useCallback(
-    async (destaqueItem: ItemDestaque) => {
-      const ext = destaqueItem as AddonItemDestaque;
+    async (itemGuardado: ItemDestaque) => {
+      const ext = itemGuardado as AddonItemDestaque;
+      // Favorito e "continuar" guardam nome e letra de quando foram salvos;
+      // com a troca de fontes isso deixava de abrir. Reencontra pelo TMDB/nome.
+      const destaqueItem = ext.addonMetaId ? itemGuardado : await reencontrar(itemGuardado, ext.tmdbId);
       const serie = destaqueItem.tipo !== 'f';
       const base: Item = {
         chave: `${destaqueItem.tipo}:${destaqueItem.titulo}`,

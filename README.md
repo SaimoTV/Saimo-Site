@@ -269,3 +269,7 @@ Conferido no app de TV no navegador: lista de teste (1 canal + 4 filmes, só ele
 ## Listas cifradas
 
 Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (formato em SaimoCatalogos/docs/listas-cifradas.md), inclusive `mix-canais.pages.dev` e `mix-filmes.pages.dev`. Samsung e LG: `tv-native/src/core/cofre.ts` e `cofreCifra.ts`; a chave é gerada por `tv-native/scripts/chaves.mjs` no `montar_tv.sh` e não vai para o Git. No site: `src/services/cofre.ts`, com chave gerada por `scripts/chaves_site.mjs` no build (fora do Git; sem o arquivo de chaves o site só abre endereços abertos). A chave vai dentro do JavaScript publicado, então é a proteção mais fraca de todas. Os jogos (`functions/eventos-extra.json.ts`) leem o `mix` no servidor com o segredo `CHAVE_LISTAS_SITE` do projeto no Pages (`id:chave em hexadecimal`, a entrada `site` do arquivo de chaves). A retransmissão (`functions/api/stream.ts`) usa o mesmo segredo para ler o catálogo do `mix-filmes`; `CATALOGO_FILMES` fica de reserva.
+
+## Favoritos e Continuar resistem à troca de fontes (17/12)
+
+- Favoritos e "Continue assistindo" reencontram o título no acervo de hoje (id do TMDB, depois nome normalizado): mudar fonte, letra ou grafia não quebra mais o atalho.

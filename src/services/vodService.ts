@@ -1126,6 +1126,38 @@ export async function todos(serie: boolean): Promise<Achado[]> {
   return filtrarKids(await todosBruto(serie), (a) => a.titulo, (a) => a.serie, (a) => a.nomeCompleto);
 }
 
+/**
+ * Acha no acervo de hoje um título guardado antes (favorito, "continuar").
+ * Nome + letra mudam quando as fontes mudam; o id do TMDB não. Ordem: o mesmo
+ * endereço, o id do TMDB, o nome sem acento/caixa/pontuação/ano.
+ */
+export async function reencontrar(item: ItemDestaque, tmdbId?: string | number): Promise<ItemDestaque> {
+  if (item.tipo !== 'f' && item.tipo !== 's') return item;
+  const serie = item.tipo === 's';
+  try {
+    const lista = await todos(serie);
+    if (!lista.length) return item;
+    if (lista.some((a) => a.letra === item.letra && a.titulo === item.titulo)) return item;
+    const g = await generos();
+    const id = Number(tmdbId) || idDaFicha(g, item.titulo, serie) || 0;
+    let achado: Achado | undefined;
+    if (id > 0) {
+      const doId = lista.filter((a) => idDaFicha(g, a.nomeCompleto, serie) === id || idDaFicha(g, a.titulo, serie) === id);
+      achado = doId.find((a) => item.ano && a.ano === item.ano) ?? doId[0];
+    }
+    if (!achado) {
+      const k = normalizar(semAno(item.titulo));
+      if (k) {
+        const iguais = lista.filter((a) => normalizar(semAno(a.titulo)) === k);
+        achado = iguais.find((a) => item.ano && a.ano === item.ano) ?? iguais[0];
+      }
+    }
+    return achado ? { ...item, titulo: achado.titulo, letra: achado.letra, ano: achado.ano } : item;
+  } catch {
+    return item;
+  }
+}
+
 export async function colecao(tipo: ColecaoVod): Promise<SerieColecao[]> {
   return filtrarKids(await colecaoBruto(tipo), (s) => s.titulo, () => true, (s) => s.nomeCompleto);
 }
