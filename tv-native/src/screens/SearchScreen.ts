@@ -5,7 +5,7 @@
  */
 
 import { State } from '../core/State';
-import { Api, VODItem } from '../core/Api';
+import { Api, VODItem, Channel } from '../core/Api';
 import { Addons } from '../core/Addons';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
 import { Rail } from '../components/Rail';
@@ -35,16 +35,18 @@ function palavrasPerto(a: string, b: string): boolean {
   return diffs + (a.length - i) + (b.length - j) <= 1;
 }
 
-function casarComTolerancia(tituloNorm: string, queryNorm: string): boolean {
-  if (!queryNorm) return false;
-  if (tituloNorm.includes(queryNorm)) return true;
-  const qWords = queryNorm.split(' ').filter(Boolean);
-  if (qWords.length === 0) return false;
-  const tWords = tituloNorm.split(' ').filter(Boolean);
-  return qWords.every((qw) => tWords.some((tw) => palavrasPerto(tw, qw)));
-}
+/** Título já normalizado, calculado uma vez por item (não a cada tecla). */
+interface Indexado { v: VODItem; t: string; baixo: string; g: string[]; palavras: string[]; }
+interface CanalIndexado { c: Channel; baixo: string; }
 
 export class SearchScreen {
+  /** Índice do acervo e dos canais: normalizar milhares de títulos a cada tecla trava TV fraca. */
+  private indice: Indexado[] = [];
+  private indicePorTmdb: { [k: string]: VODItem[] } = {};
+  private canaisIdx: CanalIndexado[] = [];
+  private canaisN = -1;
+  private chaveVod = '';
+  private chaveCanais = '';
   private element: HTMLElement;
   private inputDisplay: HTMLElement;
   private keyboard: VirtualKeyboard;
@@ -109,6 +111,31 @@ export class SearchScreen {
     return this.element;
   }
 
+  private montarIndice() {
+    const pool = Api.getSearchPool();
+    const idx: Indexado[] = new Array(pool.length);
+    const porTmdb: { [k: string]: VODItem[] } = {};
+    for (let i = 0; i < pool.length; i++) {
+      const v = pool[i];
+      const t = normBusca(v.title);
+      idx[i] = { v, t, baixo: v.title.toLowerCase(), g: v.genres ? v.genres.map(normBusca) : [], palavras: t.split(' ') };
+      if (v.tmdbId) {
+        const k = (v.isSeries ? 's:' : 'f:') + v.tmdbId;
+        (porTmdb[k] || (porTmdb[k] = [])).push(v);
+      }
+    }
+    this.indice = idx;
+    this.indicePorTmdb = porTmdb;
+    this.chaveVod = '';
+  }
+
+  private montarCanais() {
+    const ch = State.channels;
+    if (ch.length === this.canaisN) return;
+    this.canaisN = ch.length;
+    this.canaisIdx = ch.map((c) => ({ c, baixo: c.name.toLowerCase() }));
+  }
+
   enter() {
     this.element.classList.remove('hidden');
 
@@ -119,8 +146,10 @@ export class SearchScreen {
       }
     }
 
+    this.montarIndice();
     Api.fetchFichas().then((v) => {
       State.vodItems = v;
+      this.montarIndice();
       if (this.currentQuery.trim()) this.performSearch();
     }).catch(() => {});
 
@@ -169,7 +198,7 @@ export class SearchScreen {
     clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
       this.performSearch();
-    }, 150);
+    }, 280);
   }
 
   private mostrarRecentes() {
@@ -205,11 +234,8 @@ export class SearchScreen {
         return Promise.all(ids.map((p) => creditosDe(p.id)));
       }).then((listas) => {
         if (gen !== this.pessoasGen) return;
-        const pool = Api.getSearchPool();
         const porTmdb: { [k: string]: VODItem } = {};
-        for (let i = 0; i < pool.length; i++) {
-          if (pool[i].tmdbId) porTmdb[(pool[i].isSeries ? 's' : 'f') + pool[i].tmdbId] = pool[i];
-        }
+        for (const k in this.indicePorTmdb) porTmdb[k.replace(':', '')] = this.indicePorTmdb[k][0];
         const vistos: { [k: string]: boolean } = {};
         const achados: VODItem[] = [];
         for (let l = 0; l < listas.length; l++) {
@@ -246,72 +272,91 @@ export class SearchScreen {
       return;
     }
 
-    // Busca Canais
-    const matchedChannels = State.channels.filter((c) => c.name.toLowerCase().includes(q));
+    // Busca Canais (nomes já em minúsculas no índice; só remonta os cards se o resultado mudou)
+    this.montarCanais();
+    const matchedChannels: CanalIndexado[] = [];
+    for (let i = 0; i < this.canaisIdx.length && matchedChannels.length < 15; i++) {
+      if (this.canaisIdx[i].baixo.indexOf(q) >= 0) matchedChannels.push(this.canaisIdx[i]);
+    }
+    const chaveCanais = matchedChannels.map((m) => m.c.id).join(',');
     if (matchedChannels.length > 0) {
       this.channelsRail.getElement().style.display = 'block';
-      this.channelsRail.setCards(
-        matchedChannels.slice(0, 15).map((c) => ({
-          id: `search_ch_${c.id}`,
-          title: c.name,
-          subtitle: c.category,
-          image: c.logo,
-          onClick: () => {
-            this.guardarRecente(q);
-            State.setScreen('live', { channel: c });
-          },
-        }))
-      );
+      if (chaveCanais !== this.chaveCanais) {
+        this.channelsRail.setCards(
+          matchedChannels.map(({ c }) => ({
+            id: `search_ch_${c.id}`,
+            title: c.name,
+            subtitle: c.category,
+            image: c.logo,
+            onClick: () => {
+              this.guardarRecente(q);
+              State.setScreen('live', { channel: c });
+            },
+          }))
+        );
+      }
     } else {
       this.channelsRail.getElement().style.display = 'none';
     }
+    this.chaveCanais = chaveCanais;
 
-    // Busca Filmes e Séries usando getSearchPool() com normalização de acentos e tolerância a erro de digitação
-    const pool = Api.getSearchPool();
+    // Com 1 letra quase tudo casa: só canais. Filmes e séries a partir de 2 letras.
+    if (q.length < 2) {
+      this.searchGen++;
+      this.vodRail.getElement().style.display = 'none';
+      this.chaveVod = '';
+      return;
+    }
+
+    // Filmes e séries pelo índice, com normalização de acentos e tolerância a erro de digitação
     const qNorm = normBusca(q);
     const matchedVOD: VODItem[] = [];
     const fuzzyVOD: VODItem[] = [];
-    const matchedTmdbIds = new Set<string>();
-    const seenIds = new Set<string>();
+    const matchedTmdbIds: { [k: string]: boolean } = {};
+    const seenIds: { [k: string]: boolean } = {};
+    const qWords = qNorm.split(' ').filter(Boolean);
+    // A tolerância a erro de digitação custa caro: só quando há palavra com 4+ letras.
+    const podeFuzzy = qWords.some((w) => w.length >= 4);
 
-    for (let i = 0; i < pool.length; i++) {
-      const v = pool[i];
-      const tNorm = normBusca(v.title);
-      if (
-        tNorm.includes(qNorm) ||
-        v.title.toLowerCase().includes(q) ||
-        v.genres?.some((g) => normBusca(g).includes(qNorm))
-      ) {
+    for (let i = 0; i < this.indice.length; i++) {
+      const it = this.indice[i];
+      const v = it.v;
+      if (it.t.indexOf(qNorm) >= 0 || it.baixo.indexOf(q) >= 0 || it.g.some((g) => g.indexOf(qNorm) >= 0)) {
         matchedVOD.push(v);
-        seenIds.add(v.id);
-        if (v.tmdbId) matchedTmdbIds.add(`${v.isSeries ? 's' : 'f'}:${v.tmdbId}`);
+        seenIds[v.id] = true;
+        if (v.tmdbId) matchedTmdbIds[`${v.isSeries ? 's' : 'f'}:${v.tmdbId}`] = true;
         if (matchedVOD.length >= 25) break;
-      } else if (fuzzyVOD.length < 25 && casarComTolerancia(tNorm, qNorm)) {
+      } else if (podeFuzzy && fuzzyVOD.length < 25 && qWords.every((qw) => it.palavras.some((tw) => palavrasPerto(tw, qw)))) {
         fuzzyVOD.push(v);
-        if (v.tmdbId) matchedTmdbIds.add(`${v.isSeries ? 's' : 'f'}:${v.tmdbId}`);
+        if (v.tmdbId) matchedTmdbIds[`${v.isSeries ? 's' : 'f'}:${v.tmdbId}`] = true;
       }
     }
 
     for (let i = 0; i < fuzzyVOD.length && matchedVOD.length < 25; i++) {
-      if (!seenIds.has(fuzzyVOD[i].id)) {
-        seenIds.add(fuzzyVOD[i].id);
+      if (!seenIds[fuzzyVOD[i].id]) {
+        seenIds[fuzzyVOD[i].id] = true;
         matchedVOD.push(fuzzyVOD[i]);
       }
     }
 
-    if (matchedTmdbIds.size > 0 && matchedVOD.length < 25) {
-      for (let i = 0; i < pool.length && matchedVOD.length < 25; i++) {
-        const v = pool[i];
-        if (v.tmdbId && matchedTmdbIds.has(`${v.isSeries ? 's' : 'f'}:${v.tmdbId}`) && !seenIds.has(v.id)) {
-          seenIds.add(v.id);
-          matchedVOD.push(v);
+    // Outras versões do mesmo título (mesmo id do TMDB): pelo mapa, sem varrer o acervo de novo.
+    if (matchedVOD.length < 25) {
+      for (const k in matchedTmdbIds) {
+        const outros = this.indicePorTmdb[k];
+        if (!outros) continue;
+        for (let i = 0; i < outros.length && matchedVOD.length < 25; i++) {
+          if (!seenIds[outros[i].id]) { seenIds[outros[i].id] = true; matchedVOD.push(outros[i]); }
         }
+        if (matchedVOD.length >= 25) break;
       }
     }
 
     const renderVodMatches = (items: VODItem[]) => {
       if (items.length > 0) {
         this.vodRail.getElement().style.display = 'block';
+        const chave = items.slice(0, 25).map((v) => v.id).join(',');
+        if (chave === this.chaveVod) return;
+        this.chaveVod = chave;
         this.vodRail.setCards(
           items.slice(0, 25).map((v) => ({
             id: `search_vod_${v.id}`,
@@ -328,6 +373,7 @@ export class SearchScreen {
         );
       } else {
         this.vodRail.getElement().style.display = 'none';
+        this.chaveVod = '';
       }
     };
 
