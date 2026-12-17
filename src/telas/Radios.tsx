@@ -33,6 +33,9 @@ export function Radios() {
   const { canais: link } = useListas();
   const [lista, setLista] = useState<Radio[]>(locais);
   const [termo, setTermo] = useState('');
+  const [estilo, setEstilo] = useState<string | null>(null);
+  const [uf, setUf] = useState<string | null>(null);
+  const [soOuvidas, setSoOuvidas] = useState(false);
   const { radio: atual, estado } = useSyncExternalStore(assinar, atualRadio);
   const ouvidas = useMemo(() => {
     void atual;
@@ -51,8 +54,18 @@ export function Radios() {
 
   const filtradas = useMemo(() => {
     const t = chave(termo.trim());
-    return t ? lista.filter((r) => chave(r.nome).includes(t)) : lista;
-  }, [lista, termo]);
+    return lista.filter((r) =>
+      (!t || chave(r.nome).includes(t)) && (!estilo || r.estilo === estilo) && (!uf || r.uf === uf)
+      && (!soOuvidas || ouvidas.includes(r.nome)));
+  }, [lista, termo, estilo, uf, soOuvidas, ouvidas]);
+
+  // Estilos e estados que existem na lista, com quantas rádios cada um tem.
+  const estilos = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of lista) if (r.estilo) n.set(r.estilo, (n.get(r.estilo) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => (a[0] === 'Variadas' ? 1 : b[0] === 'Variadas' ? -1 : b[1] - a[1]));
+  }, [lista]);
+  const estados = useMemo(() => [...new Set(lista.flatMap((r) => (r.uf ? [r.uf] : [])))].sort(), [lista]);
 
   const recentesLista = useMemo(
     () => ouvidas.map((n) => lista.find((r) => r.nome === n)).filter((r): r is Radio => !!r), [ouvidas, lista]);
@@ -91,10 +104,25 @@ export function Radios() {
         </section>
       </div>
 
+      {lista.length > 0 && (
+        <div className="radio-filtros">
+          <div className="pilulas">
+            {ouvidas.length > 0 && <button className={soOuvidas ? 'on' : ''} onClick={() => setSoOuvidas(!soOuvidas)}>Ouvidas por último</button>}
+            <button className={!estilo ? 'on' : ''} onClick={() => setEstilo(null)}>Todos os estilos</button>
+            {estilos.map(([e, n]) => <button key={e} className={estilo === e ? 'on' : ''} onClick={() => setEstilo(estilo === e ? null : e)}>{e} ({n})</button>)}
+          </div>
+          {estados.length > 0 && (
+            <div className="pilulas">
+              <button className={!uf ? 'on' : ''} onClick={() => setUf(null)}>Brasil todo</button>
+              {estados.map((u) => <button key={u} className={uf === u ? 'on' : ''} onClick={() => setUf(uf === u ? null : u)}>{u}</button>)}
+            </div>
+          )}
+        </div>
+      )}
       {!link && <SemLista tipo="radios" />}
       {link && lista.length === 0 && <p className="tela-vazio">Carregando as rádios…</p>}
-      {!termo && recentesLista.length > 0 && <Fileira titulo="Ouvidas por último">{recentesLista.map(cartao)}</Fileira>}
-      {deAaZ.length > 0 && <Fileira titulo="Todas, de A a Z">{deAaZ.map(cartao)}</Fileira>}
+      {!termo && !estilo && !uf && !soOuvidas && recentesLista.length > 0 && <Fileira titulo="Ouvidas por último">{recentesLista.map(cartao)}</Fileira>}
+      {deAaZ.length > 0 && <Fileira titulo={estilo || uf ? `${[estilo, uf].filter(Boolean).join(' · ')} (${deAaZ.length})` : 'Todas, de A a Z'}>{deAaZ.map(cartao)}</Fileira>}
       {lista.length > 0 && filtradas.length === 0 && <p className="tela-vazio">Nenhuma rádio com “{termo}”.</p>}
     </div>
   );

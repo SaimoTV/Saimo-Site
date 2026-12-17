@@ -7,7 +7,6 @@ import { Rail } from '../components/Rail';
 import { SpatialNav } from '../core/SpatialNav';
 import { HeroBanner } from '../components/HeroBanner';
 
-const ESTILOS = ['Rock', 'Notícias e esporte', 'Gospel e católicas', 'Pop e hits', 'Sertanejo, MPB e samba', 'Clássica e jazz', 'Outras'];
 
 export class RadiosScreen {
   private element: HTMLElement;
@@ -46,8 +45,19 @@ export class RadiosScreen {
     if (!this.estacoes.length) this.estacoes = await Api.fetchRadios();
     if (State.currentScreen !== 'radios') return;
     this.fileiras.innerHTML = '';
-    ESTILOS.forEach((estilo) => {
-      const lista = this.estacoes.filter((s) => s.genre === estilo);
+    // Os estilos da lista, do maior para o menor ("Variadas" e "Outras" por último), e depois uma fileira por estado.
+    const contagem = new Map<string, number>();
+    this.estacoes.forEach((s) => contagem.set(s.genre, (contagem.get(s.genre) ?? 0) + 1));
+    const fim = (g: string) => (g === 'Variadas' || g === 'Outras' ? 1 : 0);
+    const grupos: [string, RadioStation[]][] = [...contagem.keys()]
+      .sort((a, b) => fim(a) - fim(b) || (contagem.get(b) ?? 0) - (contagem.get(a) ?? 0))
+      .map((g) => [g, this.estacoes.filter((s) => s.genre === g)] as [string, RadioStation[]]);
+    const estados = [...new Set(this.estacoes.flatMap((s) => (s.uf ? [s.uf] : [])))].sort();
+    estados.forEach((uf) => {
+      const lista = this.estacoes.filter((s) => s.uf === uf);
+      if (lista.length >= 4) grupos.push([`Rádios de ${uf}`, lista]);
+    });
+    grupos.forEach(([estilo, lista]) => {
       if (!lista.length) return;
       const r = new Rail(estilo, true);
       // Uma fileira leva no máximo 40: centenas de cartões travariam a TV.

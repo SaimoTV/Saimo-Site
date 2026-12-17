@@ -137,6 +137,8 @@ export interface RadioStation {
   url: string;
   logo: string;
   genre: string;
+  /** Sigla do estado, quando a lista sabe (`nome|url|logo|estilo|uf`). */
+  uf?: string;
 }
 
 export class Api {
@@ -1409,7 +1411,7 @@ export class Api {
         if (!line.trim() || line.startsWith('#')) continue;
         const parts = line.split('|');
         if (parts.length >= 2) {
-          radios.push({ name: parts[0].trim(), url: parts[1].trim(), logo: parts[2]?.trim() || '', genre: this.estiloDaRadio(parts[0]) });
+          radios.push({ name: parts[0].trim(), url: parts[1].trim(), logo: parts[2]?.trim() || '', genre: parts[3]?.trim() || this.estiloDaRadio(parts[0]), uf: parts[4]?.trim() || undefined });
         }
       }
       return radios;

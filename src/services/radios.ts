@@ -12,6 +12,9 @@ export interface Radio {
   nome: string;
   url: string;
   logo?: string;
+  /** Estilo e estado (sigla) da lista: `nome|url|logo|estilo|uf`. */
+  estilo?: string;
+  uf?: string;
 }
 
 const GUARDADA = 'saimo-radios-lista';
@@ -31,7 +34,10 @@ function ler(texto: string): Radio[] {
     if (!nome || !url.startsWith('http') || vistas.has(nome)) continue;
     vistas.add(nome);
     const logo = (partes[2] ?? '').trim();
-    saida.push({ nome, url, logo: logo.startsWith('http') ? logo : undefined });
+    saida.push({
+      nome, url, logo: logo.startsWith('http') ? logo : undefined,
+      estilo: (partes[3] ?? '').trim() || undefined, uf: (partes[4] ?? '').trim() || undefined,
+    });
   }
   return saida;
 }
