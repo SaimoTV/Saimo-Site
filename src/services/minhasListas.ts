@@ -98,7 +98,7 @@ export function lerListaBaixada(texto: string): ConteudoDaLista {
   return { canais, acervo };
 }
 
-async function buscarTexto(url: string, prazo = 20_000): Promise<string> {
+export async function buscarTexto(url: string, prazo = 20_000): Promise<string> {
   const direto = !(window.location.protocol === 'https:' && url.startsWith('http://'));
   if (direto) {
     try { return await pedir(url, prazo); } catch (e) {

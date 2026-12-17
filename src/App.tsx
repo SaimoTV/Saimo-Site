@@ -49,6 +49,7 @@ function ehCelular(): boolean {
 }
 
 // Lazy loading dos componentes pesados
+const EditorDeListas = lazy(() => import('./telas/EditorDeListas'));
 const VideoPlayer = lazy(() => import('./components/VideoPlayer').then(m => ({ default: m.VideoPlayer })));
 const PainelDeCanais = lazy(() => import('./components/PainelDeCanais').then(m => ({ default: m.PainelDeCanais })));
 const MoviePlayer = lazy(() => import('./components/MoviePlayer').then(m => ({ default: m.MoviePlayer })));
@@ -694,6 +695,7 @@ function AppLayout() {
       {/* Página institucional (só para quem ainda não abriu o app no navegador; TVs e PWA vão direto ao app). */}
       <Route path="/" element={<RaizDoSite app={<Inicio key={chave} />} />} />
       <Route path="/home" element={<Inicio key={chave} />} />
+      <Route path="/editor" element={<Suspense fallback={<LoadingFallback />}><EditorDeListas /></Suspense>} />
       <Route path="/sobre" element={<Landing />} />
       <Route path="/privacidade" element={<Privacidade />} />
       <Route path="/termos" element={<Termos />} />

@@ -36,8 +36,23 @@ export function escolhidosRegionais(): string[] {
   try { const l = JSON.parse(ler(CH_ESC) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 }
 export const regionaisPerguntado = () => ler(CH_PERG) === '1';
-export function definirModoRegional(m: ModoRegional) { gravar(CH_MODO, m); gravar(CH_PERG, '1'); aviso(); }
-export function definirEscolhidosRegionais(l: string[]) { gravar(CH_ESC, JSON.stringify(l)); aviso(); }
+const CH_EM = 'saimo-regionais-em';
+export const regionaisEm = () => Number(ler(CH_EM)) || 0;
+export function definirModoRegional(m: ModoRegional) { gravar(CH_MODO, m); gravar(CH_PERG, '1'); gravar(CH_EM, String(Date.now())); aviso(); }
+export function definirEscolhidosRegionais(l: string[]) { gravar(CH_ESC, JSON.stringify(l)); gravar(CH_EM, String(Date.now())); aviso(); }
+
+/** Ajuste que veio da conta: vale se for mais novo que o daqui. */
+export function aplicarRegionaisDaConta(r: unknown): boolean {
+  const o = r as { modo?: string; escolhidos?: unknown; em?: unknown } | undefined;
+  const em = Number(o?.em) || 0;
+  if (!o || em <= regionaisEm() || !['todos', 'escolher', 'agrupar'].includes(String(o.modo))) return false;
+  gravar(CH_MODO, String(o.modo));
+  gravar(CH_PERG, '1');
+  gravar(CH_ESC, JSON.stringify(Array.isArray(o.escolhidos) ? o.escolhidos : []));
+  gravar(CH_EM, String(em));
+  aviso();
+  return true;
+}
 
 /** Assinatura que muda quando qualquer ajuste muda (para memoizar). */
 export const assinaturaRegionais = () => `${modoRegional()}|${ler(CH_ESC) || ''}`;

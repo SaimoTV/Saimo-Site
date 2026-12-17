@@ -13,6 +13,7 @@ import { useAdultMode } from '../contexts/adultoContexto';
 import type { Channel } from '../types/channel';
 import { aoMudarAddons, getEnabledAddons } from '../services/addons';
 import { canaisDosAddons } from '../utils/addonCanais';
+import { aoMudarPersonalizado, canaisDeListaEditada, listasEditadas } from '../utils/personalizado';
 import { aoMudarRegionais, aplicarRegionais, assinaturaRegionais, lembrarTodos } from '../utils/canaisRegionais';
 
 const VAZIO: Channel[] = [];
@@ -133,6 +134,24 @@ export function useCanais(): Channel[] {
     return () => { vivo = false; sair(); };
   }, []);
 
+  // Listas editadas no site (e vindas da conta): a seção de cada canal é o group-title.
+  const [editadas, setEditadas] = useState(() => listasEditadas());
+  useEffect(() => aoMudarPersonalizado(() => setEditadas(listasEditadas())), []);
+  const doEditor = useMemo((): Channel[] => {
+    const porNome = new Map<string, Channel>();
+    for (const l of editadas) {
+      for (const c of canaisDeListaEditada(l.texto)) {
+        const antes = porNome.get(c.nome.toLowerCase());
+        if (antes) { antes.sources = [...(antes.sources ?? []), { url: c.url }]; continue; }
+        porNome.set(c.nome.toLowerCase(), {
+          id: `ed-${l.id}-${porNome.size}`, name: c.nome, url: c.url, logo: c.logo,
+          category: c.grupo || 'Minhas listas', sources: [{ url: c.url }],
+        });
+      }
+    }
+    return [...porNome.values()];
+  }, [editadas]);
+
   // Ajuste dos canais regionais (agrupar, escolher, todos): refaz a lista na hora.
   const [regionais, setRegionais] = useState(assinaturaRegionais);
   useEffect(() => aoMudarRegionais(() => setRegionais(assinaturaRegionais())), []);
@@ -151,13 +170,14 @@ export function useCanais(): Channel[] {
       return { ...membros[0].canal, name: rede, url: fontes[0].url, sources: fontes, logo, category };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `montar` lê só o que está na lista abaixo
-  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, doAddon, regionais]);
+  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, doAddon, doEditor, regionais]);
 
   function montar(): Channel[] {
     const base = doLink ?? VAZIO;
     const comRestritos = isAdultUnlocked && restritosDoLink.length ? [...base, ...restritosDoLink] : base;
     const comPersonalizados = personalizados.length ? [...comRestritos, ...personalizados] : comRestritos;
-    const comMinhas = minhas.length ? [...comPersonalizados, ...minhas] : comPersonalizados;
+    const comEditor = doEditor.length ? [...comPersonalizados, ...doEditor] : comPersonalizados;
+    const comMinhas = minhas.length ? [...comEditor, ...minhas] : comEditor;
     if (!doAddon.length) return comMinhas;
     // Nome repetido ganha o nome do addon, para o canal certo tocar.
     const usados = new Set(comMinhas.map((c) => c.name));

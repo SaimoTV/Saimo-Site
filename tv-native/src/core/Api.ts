@@ -1,5 +1,6 @@
 import type { Json } from './json';
 import { aplicarRegionais, lembrarTodos } from '../../../src/utils/canaisRegionais';
+import { aoMudarPersonalizado, canaisDeListaEditada, listasEditadas } from '../../../src/utils/personalizado';
 import { ehKids, idadeMaximaKids } from '../../../src/perfis/kids';
 import { canaisDosAddons } from '../../../src/utils/addonCanais';
 /**
@@ -203,7 +204,9 @@ export class Api {
    * celular faz. Essas fontes saem; o canal que só tinha delas sai da lista.
    * Os números ficam os de sempre (os mesmos dos outros apps).
    */
-  static soOQueATvAbre(canais: Channel[]): Channel[] {
+  static soOQueATvAbre(canaisBase: Channel[]): Channel[] {
+    this.semEditadas = canaisBase;
+    const canais = canaisBase.concat(this.canaisEditados(canaisBase.length));
     const saida: Channel[] = [];
     for (const c of canais) {
       const abre = (c.variants || []).filter((v) => !v.referer);
@@ -217,6 +220,29 @@ export class Api {
   }
 
   private static canaisAntesDosRegionais: Channel[] = [];
+  private static semEditadas: Channel[] = [];
+
+  /** Canais das listas editadas no site (vêm da conta); a seção é o group-title. */
+  private static canaisEditados(depoisDe: number): Channel[] {
+    const porNome = new Map<string, Channel>();
+    for (const l of listasEditadas()) {
+      for (const c of canaisDeListaEditada(l.texto)) {
+        const antes = porNome.get(c.nome.toLowerCase());
+        if (antes) { antes.variants.push({ url: c.url }); continue; }
+        porNome.set(c.nome.toLowerCase(), {
+          id: `ed-${l.id}-${porNome.size}`, number: depoisDe + porNome.size + 1, name: c.nome,
+          category: c.grupo || 'Minhas listas', logo: c.logo || '', variants: [{ url: c.url }],
+        });
+      }
+    }
+    return [...porNome.values()];
+  }
+
+  /** Lista editada nova, tirada ou vinda da conta: refaz a grade. */
+  static reaplicarEditadas(): Channel[] {
+    this.channelsCache = this.soOQueATvAbre(this.semEditadas);
+    return this.channelsCache;
+  }
 
   /** Agrupa, escolhe ou mantém as praças de Globo, SBT, Record e Band (ver canaisRegionais). */
   private static regionais(canais: Channel[]): Channel[] {
@@ -1392,3 +1418,6 @@ export class Api {
     }
   }
 }
+
+// Lista editada nova ou vinda da conta: a grade se refaz sozinha.
+aoMudarPersonalizado(() => { if (Api.getCachedChannelsSync().length) Api.reaplicarEditadas(); });

@@ -32,6 +32,7 @@ import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPe
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
 import { CanaisRegionaisAjuste } from '../components/CanaisRegionaisAjuste';
+import { GuiasPessoais } from '../components/GuiasPessoais';
 import { PedirCodigo } from '../perfis/PedirCodigo';
 import { pedeCodigo } from '../perfis/perfis';
 import { AcessibilidadeAjustes, AparenciaAjustes, EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
@@ -264,6 +265,13 @@ function AjustesConteudo() {
                 </section>
 
                 <div id="minhas-listas"><MinhasListas aviso={notificar} /></div>
+
+                <section className="ajustes-bloco" id="editor">
+                  <h2>Editar listas e guias</h2>
+                  <p>Edite categorias, ícones e links de uma lista .m3u ou dos canais dos seus addons de TV e guarde na conta; os apps recebem a lista pronta. Também dá para cadastrar guias de programação (XMLTV) próprios.</p>
+                  <a className="pilulas" href="/editor"><button>Abrir o editor de listas</button></a>
+                  <GuiasPessoais />
+                </section>
 
                 <section className="ajustes-bloco" id="addons">
                   <h2>Addons &amp; Debrid (Protocolo Stremio)</h2>

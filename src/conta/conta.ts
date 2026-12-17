@@ -11,6 +11,8 @@
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
  */
+import { aoMudarPersonalizado, aplicarPersonalizado, pacotePersonalizado } from '../utils/personalizado';
+import { aoMudarRegionais } from '../utils/canaisRegionais';
 import type { Json } from '../types/json';
 import { MAX_PERFIS, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 
@@ -227,6 +229,7 @@ export function montarPacote(a: Adaptador): Obj {
     ...(Array.isArray(extras.addons) ? { addons: extras.addons } : {}),
     ...(Array.isArray(extras.addonsRemovidos) ? { addonsRemovidos: extras.addonsRemovidos } : {}),
     ...(extras.debrid ? { debrid: extras.debrid } : {}),
+    ...pacotePersonalizado(),
   };
 }
 
@@ -249,6 +252,7 @@ export function aplicarPacote(a: Adaptador, p: Obj): void {
   // Listas novas são baixadas em segundo plano: uma lista lenta ou fora do ar não segura o resto.
   if (p.listas && a.aplicarListas) void a.aplicarListas(p.listas).catch(() => { /* lista fora do ar: segue */ });
   if ((Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos) || p.debrid) && a.aplicarAddons) { try { a.aplicarAddons(p); } catch { /* mantém os daqui */ } }
+  aplicarPersonalizado(p);
   a.avisarTelas?.();
 }
 
@@ -340,6 +344,8 @@ export function iniciarConta(a: Adaptador): void {
   if (iniciada) return;
   iniciada = true;
   a.aoMudarLocal?.(() => agendar());
+  aoMudarPersonalizado(() => agendar());
+  aoMudarRegionais(() => agendar());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && Date.now() - estado.sincronizadaEm > 60_000) void sincronizar();
     else if (document.visibilityState === 'hidden') enviarAoSair();

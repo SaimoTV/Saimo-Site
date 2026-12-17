@@ -19,6 +19,7 @@ import type { Grade, PlutoDoCanal, WorkerProgramme } from '../workers/epgWorker'
 import { proxyBase } from '../utils/streamUrl';
 import { lerGuia, TABELAS_VAZIAS, type TabelasGuia } from '../utils/guiaTabelas';
 import { linkCanais } from './listas';
+import { aoMudarPersonalizado, epgsPessoais } from '../utils/personalizado';
 
 const CACHE_KEY = 'saimo-epg-v7';
 const CACHE_TABELAS = 'saimo-guia-tabelas';
@@ -159,7 +160,7 @@ function marcarPronto(): void {
 // ============================================================
 
 function assinatura(): string {
-  return linkCanais() + '#' + nomes.map((n) => normalise(n)).sort().join('|');
+  return linkCanais() + '#' + epgsPessoais().map((e) => e.url).join(',') + '#' + nomes.map((n) => normalise(n)).sort().join('|');
 }
 
 function lerCache(): CacheGuardado | null {
@@ -339,7 +340,9 @@ async function iniciarWorker(): Promise<void> {
   };
 
   const base = linkCanais();
-  worker.postMessage({ names: nomes, pluto, origin: proxyBase(), tabelas, central: base ? `${base}epg.json` : undefined });
+  // Guias próprios da pessoa vêm na frente: valem para o canal que trouxerem.
+  const comPessoais = { ...tabelas, feeds: [...epgsPessoais().map((e) => e.url), ...tabelas.feeds] };
+  worker.postMessage({ names: nomes, pluto, origin: proxyBase(), tabelas: comPessoais, central: base ? `${base}epg.json` : undefined });
 }
 
 /** Lista vazia única: uma nova a cada consulta redesenharia à toa as linhas sem grade. */
@@ -407,3 +410,13 @@ export function getEPGStats() {
     isLoading: worker !== null,
   };
 }
+
+// Guia próprio novo, tirado ou vindo da conta: refaz o guia na hora.
+aoMudarPersonalizado(() => {
+  if (iniciado && assinatura() !== sigExecutada) {
+    worker?.terminate();
+    worker = null;
+    iniciado = false;
+    void fetchRealEPG();
+  }
+});
