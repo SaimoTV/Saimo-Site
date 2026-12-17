@@ -8,6 +8,10 @@ import { LOJA } from '../loja';
  * 4. Fileiras dinâmicas de destaques.txt ("Em alta", "Lançamentos", "Séries", "Animes", "Doramas").
  */
 
+import { Escolha } from '../components/Escolha';
+import {
+  TITULOS, definirEscolhidosRegionais, definirModoRegional, nomesDasPracas, regionaisPerguntado, type ModoRegional,
+} from '../../../src/utils/canaisRegionais';
 import { State } from '../core/State';
 import { Api, VODItem } from '../core/Api';
 import { Storage } from '../core/Storage';
@@ -26,9 +30,27 @@ export class HomeScreen {
 
   private isLoaded = false;
 
+  private escolhaRegional = new Escolha();
+
+  /** Pergunta uma vez como ver os canais regionais, quando a lista já chegou. */
+  private perguntarRegionais() {
+    if (regionaisPerguntado() || nomesDasPracas().length === 0) return;
+    const modos: ModoRegional[] = ['agrupar', 'todos', 'escolher'];
+    this.escolhaRegional.abrir('Canais regionais: como você prefere ver?', modos.map((m) => ({
+      rotulo: TITULOS[m].titulo, marcada: m === 'agrupar',
+      aoEscolher: () => {
+        definirModoRegional(m);
+        if (m === 'escolher') definirEscolhidosRegionais(nomesDasPracas());
+        State.channels = Api.reaplicarRegionais();
+        this.renderLiveRailSync();
+      },
+    })));
+  }
+
   constructor() {
     this.element = document.createElement('div');
     this.element.className = 'tv-screen tv-home-screen hidden';
+    this.element.appendChild(this.escolhaRegional.getElement());
     this.element.id = 'screen-home';
 
     this.scrollContainer = document.createElement('div');
@@ -140,6 +162,7 @@ export class HomeScreen {
       if (channels && channels.length > 0) {
         State.channels = channels;
         this.renderLiveRailSync();
+        this.perguntarRegionais();
       }
       if (destaques && destaques.length > 0) {
         this.loadDestaquesSync();

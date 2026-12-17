@@ -1,4 +1,5 @@
 import type { Json } from './json';
+import { aplicarRegionais, lembrarTodos } from '../../../src/utils/canaisRegionais';
 import { ehKids, idadeMaximaKids } from '../../../src/perfis/kids';
 import { canaisDosAddons } from '../../../src/utils/addonCanais';
 /**
@@ -22,6 +23,8 @@ const fetch = (url: string, init?: RequestInit) =>
 
 export interface ChannelVariant {
   url: string;
+  /** Nome da fonte no seletor (ex.: a praça de um canal regional agrupado). */
+  label?: string;
   quality?: string;
   referer?: string;
   userAgent?: string;
@@ -207,7 +210,32 @@ export class Api {
       if (abre.length === 0) continue;
       saida.push(abre.length === c.variants.length ? c : { ...c, variants: abre });
     }
-    return saida;
+    // A lista inteira fica guardada: trocar o ajuste dos regionais refaz a partir dela.
+    this.canaisAntesDosRegionais = saida;
+    lembrarTodos(saida);
+    return this.regionais(saida);
+  }
+
+  private static canaisAntesDosRegionais: Channel[] = [];
+
+  /** Agrupa, escolhe ou mantém as praças de Globo, SBT, Record e Band (ver canaisRegionais). */
+  private static regionais(canais: Channel[]): Channel[] {
+    return aplicarRegionais(canais, (rede, membros) => {
+      const variants = membros.flatMap(({ canal, praca }) =>
+        (canal.variants || []).map((v, i, todas) => ({
+          ...v,
+          label: `${praca || 'Nacional'}${todas.length > 1 ? ` · ${i + 1}` : ''}`,
+        })));
+      const logo = membros.find((m) => m.canal.logo)?.canal.logo || '';
+      const category = membros.find((m) => m.canal.category)?.canal.category || membros[0].canal.category;
+      return { ...membros[0].canal, name: rede, logo, category, variants };
+    });
+  }
+
+  /** Depois de mudar o ajuste dos canais regionais: devolve a lista já refeita. */
+  static reaplicarRegionais(): Channel[] {
+    this.channelsCache = this.regionais(this.canaisAntesDosRegionais);
+    return this.channelsCache;
   }
 
   static getCachedChannelsSync(): Channel[] {

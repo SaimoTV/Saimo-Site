@@ -277,3 +277,6 @@ Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (
 ## Busca nas TVs Samsung/LG (17/12)
 
 A busca (`tv-native/src/screens/SearchScreen.ts`) normalizava todos os títulos e remontava `getSearchPool()` a cada tecla, o que travava TV fraca. Agora: índice do acervo e dos canais montado uma vez (ao abrir a tela e quando as fichas chegam), espera de 280 ms entre teclas, filmes/séries só a partir de 2 letras, tolerância a erro de digitação só com palavra de 4+ letras, outras versões do título por mapa de TMDB e cards refeitos só quando o resultado muda.
+
+## Canais regionais (17/12)
+Modo Agrupar (padrão) / Todos / Escolher para Globo, SBT, Record e Band. Contrato: SaimoPlayer/docs/canais-regionais.md.

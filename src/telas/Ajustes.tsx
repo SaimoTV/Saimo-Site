@@ -31,6 +31,7 @@ import { ContaSaimo, useConta } from '../conta/ContaSaimo';
 import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
+import { CanaisRegionaisAjuste } from '../components/CanaisRegionaisAjuste';
 import { PedirCodigo } from '../perfis/PedirCodigo';
 import { pedeCodigo } from '../perfis/perfis';
 import { AcessibilidadeAjustes, AparenciaAjustes, EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
@@ -313,6 +314,7 @@ function AjustesConteudo() {
                 </section>
           </>)}
           {g.id === 'reproducao' && (<>
+                <CanaisRegionaisAjuste />
                 <section className="ajustes-bloco">
                   <h2>Ao iniciar</h2>
                   <p>O que o site abre quando você entra.</p>

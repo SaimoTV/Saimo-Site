@@ -1,4 +1,9 @@
 import { LOJA } from '../loja';
+import { Escolha } from '../components/Escolha';
+import { Api } from '../core/Api';
+import {
+  TITULOS, definirEscolhidosRegionais, definirModoRegional, escolhidosRegionais, modoRegional, nomesDasPracas, type ModoRegional,
+} from '../../../src/utils/canaisRegionais';
 /** Versão do app (package.json), posta pelo vite.config.ts no build. */
 declare const __VERSAO_APP__: string;
 
@@ -38,6 +43,7 @@ function rotuloDe<T extends string>(lista: readonly (readonly [T, string])[], va
 }
 
 export class SettingsScreen {
+  private escolhaRegional = new Escolha();
   private element: HTMLElement;
   private listContainer: HTMLElement;
   /** O grupo aberto dos Ajustes (null = a lista de grupos). */
@@ -52,6 +58,7 @@ export class SettingsScreen {
     this.listContainer = document.createElement('div');
     this.listContainer.className = 'tv-settings-list tv-scroll-v';
     this.element.appendChild(this.listContainer);
+    this.element.appendChild(this.escolhaRegional.getElement());
 
     State.on('addons-changed', () => {
       if (!this.element.classList.contains('hidden')) {
@@ -139,6 +146,33 @@ export class SettingsScreen {
     this.grupo = null;
     this.liberado = false;
     this.mostrarCaixa(null);
+  }
+
+  /** Escolhe o modo dos canais regionais; "escolher quais" abre a lista de praças. */
+  private abrirRegionais() {
+    const modos: ModoRegional[] = ['agrupar', 'todos', 'escolher'];
+    const aplicar = (m: ModoRegional) => {
+      definirModoRegional(m);
+      if (m === 'escolher' && escolhidosRegionais().length === 0) definirEscolhidosRegionais(nomesDasPracas());
+      State.channels = Api.reaplicarRegionais();
+      if (m === 'escolher') this.abrirPracas();
+    };
+    this.escolhaRegional.abrir('Canais regionais', modos.map((m) => ({
+      rotulo: TITULOS[m].titulo, marcada: modoRegional() === m, aoEscolher: () => aplicar(m),
+    })));
+  }
+
+  private abrirPracas() {
+    const marcados = new Set(escolhidosRegionais());
+    setTimeout(() => this.escolhaRegional.abrir('Escolher as praças', nomesDasPracas().map((n) => ({
+      rotulo: `${marcados.has(n) ? '✓ ' : '   '}${n}`, marcada: marcados.has(n),
+      aoEscolher: () => {
+        if (marcados.has(n)) marcados.delete(n); else marcados.add(n);
+        definirEscolhidosRegionais([...marcados]);
+        State.channels = Api.reaplicarRegionais();
+        this.abrirPracas();
+      },
+    }))), 0);
   }
 
   private renderSettings() {
@@ -238,6 +272,9 @@ export class SettingsScreen {
     }
 
     if (g === 'reproducao') {
+    addSection('Canais regionais (Globo, SBT, Record e Band)');
+    addOption('regionais', 'Como ver os canais regionais', TITULOS[modoRegional()].titulo, () => this.abrirRegionais());
+
     addSection('Reprodução');
 
     addOption(

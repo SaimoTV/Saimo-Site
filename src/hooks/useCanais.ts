@@ -13,6 +13,7 @@ import { useAdultMode } from '../contexts/adultoContexto';
 import type { Channel } from '../types/channel';
 import { aoMudarAddons, getEnabledAddons } from '../services/addons';
 import { canaisDosAddons } from '../utils/addonCanais';
+import { aoMudarRegionais, aplicarRegionais, assinaturaRegionais, lembrarTodos } from '../utils/canaisRegionais';
 
 const VAZIO: Channel[] = [];
 
@@ -132,7 +133,27 @@ export function useCanais(): Channel[] {
     return () => { vivo = false; sair(); };
   }, []);
 
+  // Ajuste dos canais regionais (agrupar, escolher, todos): refaz a lista na hora.
+  const [regionais, setRegionais] = useState(assinaturaRegionais);
+  useEffect(() => aoMudarRegionais(() => setRegionais(assinaturaRegionais())), []);
+
   const canais = useMemo(() => {
+    const todos = montar();
+    lembrarTodos(todos);
+    return aplicarRegionais(todos, (rede, membros) => {
+      const fontes = membros.flatMap(({ canal, praca }) =>
+        (canal.sources?.length ? canal.sources : [{ url: canal.url }]).map((f, i, todas) => ({
+          ...f,
+          name: `${praca || 'Nacional'}${todas.length > 1 ? ` · ${i + 1}` : ''}`,
+        })));
+      const logo = membros.find((m) => m.canal.logo)?.canal.logo;
+      const category = membros.find((m) => m.canal.category)?.canal.category;
+      return { ...membros[0].canal, name: rede, url: fontes[0].url, sources: fontes, logo, category };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `montar` lê só o que está na lista abaixo
+  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, doAddon, regionais]);
+
+  function montar(): Channel[] {
     const base = doLink ?? VAZIO;
     const comRestritos = isAdultUnlocked && restritosDoLink.length ? [...base, ...restritosDoLink] : base;
     const comPersonalizados = personalizados.length ? [...comRestritos, ...personalizados] : comRestritos;
@@ -147,7 +168,7 @@ export function useCanais(): Channel[] {
       return nome === c.name ? c : { ...c, name: nome };
     });
     return [...comMinhas, ...extras];
-  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, doAddon]);
+  }
 
   /*
    * O guia procura a programação pelo nome do canal, então só pode começar
