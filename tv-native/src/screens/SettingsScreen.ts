@@ -420,6 +420,10 @@ export class SettingsScreen {
 
     addOption('sobre-plataforma', 'Sistema Operacional', platformLabel, () => {});
     addOption('sobre-versao', 'Versão', __VERSAO_APP__, () => {});
+    // Samsung: mostra qual motor de vídeo a TV entregou (AVPlay só existe com o webapis.js carregado).
+    if (PlataformaTv.isTizen) {
+      addOption('sobre-player', 'Player de vídeo', window.webapis?.avplay ? 'AVPlay (nativo da Samsung)' : 'hls.js (AVPlay indisponível)', () => {});
+    }
 
     }
 

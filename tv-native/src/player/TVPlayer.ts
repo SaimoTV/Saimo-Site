@@ -44,6 +44,9 @@ export interface TVPlayerInstance {
   getCurrentTime(): number;
   setAudioTrack(index: number): void;
   setSubtitleTrack(index: number): void;
+  /** App foi para segundo plano / voltou. Quem estava pausado continua pausado. */
+  suspender?(): void;
+  retomar?(): void;
   /** Velocidade (1 = normal). Devolve false se o player desta TV não aceitou. */
   setVelocidade?(v: number): boolean;
   /** Na Samsung o vídeo é um plano de hardware: a janela vai por aqui. */

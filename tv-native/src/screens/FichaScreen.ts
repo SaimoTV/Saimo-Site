@@ -15,6 +15,7 @@ import { Storage } from '../core/Storage';
 import { SourceModal, SourceModalOption } from '../components/SourceModal';
 import { Rail, CardModel } from '../components/Rail';
 import { SpatialNav } from '../core/SpatialNav';
+import { ehKids } from '../../../src/perfis/kids';
 
 export class FichaScreen {
   private element: HTMLElement;
@@ -101,8 +102,8 @@ export class FichaScreen {
     this.castRail.getElement().style.display = 'none';
     content.appendChild(this.castRail.getElement());
 
-    // Trilho de Títulos Parecidos
-    this.similarRail = new Rail('Títulos Parecidos', false);
+    // Sugestões, logo abaixo do elenco
+    this.similarRail = new Rail('Você também pode gostar', false);
     content.appendChild(this.similarRail.getElement());
 
     this.element.appendChild(content);
@@ -135,6 +136,8 @@ export class FichaScreen {
     this.episodesRail.getElement().style.display = 'none';
     this.castRail.setCards([]);
     this.castRail.getElement().style.display = 'none';
+    this.similarRail.setCards([]);
+    this.similarRail.getElement().style.display = 'none';
     this.renderInitialDetails(vod);
 
     // Foca o botão assistir imediatamente
@@ -157,16 +160,33 @@ export class FichaScreen {
     this.synopsisEl.textContent =
       item.overview || 'Carregando sinopse e detalhes do título...';
 
-    if (item.poster) {
-      this.posterEl.src = item.poster;
-      this.backdropEl.src = item.backdrop || item.poster;
-      this.posterEl.style.display = 'block';
-      this.backdropEl.style.display = 'block';
-    }
+    // Título vindo do "Continuar assistindo" (ou de um salvo) chega sem capa: usa a que o
+    // catálogo já tiver; sem nenhuma, a moldura some em vez de ficar vazia até o TMDB responder.
+    if (!item.poster) item.poster = Api.capaDe(item.title);
+    this.mostrarCapa(item);
 
     this.renderBadges(item);
     this.renderExtras(item);
     this.renderActionButtons(item);
+  }
+
+  private mostrarCapa(item: VODItem) {
+    this.posterEl.onerror = () => { this.posterEl.style.display = 'none'; };
+    if (item.poster) {
+      if (this.posterEl.getAttribute('src') !== item.poster) this.posterEl.src = item.poster;
+      this.posterEl.style.display = 'block';
+    } else {
+      this.posterEl.removeAttribute('src');
+      this.posterEl.style.display = 'none';
+    }
+    const fundo = item.backdrop || item.poster;
+    if (fundo) {
+      if (this.backdropEl.getAttribute('src') !== fundo) this.backdropEl.src = fundo;
+      this.backdropEl.style.display = 'block';
+    } else {
+      this.backdropEl.removeAttribute('src');
+      this.backdropEl.style.display = 'none';
+    }
   }
 
   /** Lista de dados do título (direção, duração, classificação, países...). */
@@ -213,9 +233,8 @@ export class FichaScreen {
     await Api.fetchTMDBDetails(item);
     // Outro título foi aberto enquanto os dados deste chegavam.
     if (this.currentItem !== item) return;
-    if (item.backdrop) {
-      this.backdropEl.src = item.backdrop;
-    }
+    // O TMDB também traz a capa de quem chegou sem ela.
+    this.mostrarCapa(item);
     if (item.overview) {
       this.synopsisEl.textContent = item.overview;
     }
@@ -272,9 +291,9 @@ export class FichaScreen {
       );
     }
 
-    // 4. Renderiza Parecidos
-    this.renderSimilarTitles(item);
+    // 4. Sugestões: chegam depois (rede), sem segurar o resto da ficha
     this.ligarNavegacao();
+    void this.renderSimilarTitles(item);
   }
 
   private renderActionButtons(item: VODItem) {
@@ -293,10 +312,24 @@ export class FichaScreen {
       ? `Continuar (${ondeParou}${Math.round(progress.position / 60)} min)`
       : ondeParou ? `Continuar (${ondeParou.replace(' · ', '')})` : 'Assistir';
 
-    playBtn.addEventListener('click', () => {
+    let abrindo = false;
+    playBtn.addEventListener('click', async () => {
+      if (abrindo) return;
       State.currentVariantIndex = 0;
       // Série: o Continuar abre o episódio onde parou (antes ia sempre ao T1E1).
       if (item.isSeries) {
+        // O botão aparece antes de a lista de episódios chegar. Apertado nesse
+        // intervalo, não havia como achar o episódio salvo: tocava o T1E1 do
+        // começo e, 30 s depois, gravava isso por cima de onde a pessoa parou.
+        if (!item.seasons || item.seasons.length === 0) {
+          abrindo = true;
+          try {
+            await Api.resolveSeriesEpisodes(item);
+            if ((!item.seasons || item.seasons.length === 0) && Addons.hasEnabled()) await Addons.resolveSeriesEpisodes(item);
+          } catch { /* sem episódios: o player avisa */ }
+          abrindo = false;
+          if (this.currentItem !== item || State.currentScreen !== 'ficha') return;
+        }
         const [sIdx, eIdx] = this.indicesDoProgresso(item);
         State.currentSeasonIndex = sIdx;
         State.currentEpisodeIndex = eIdx;
@@ -478,22 +511,70 @@ export class FichaScreen {
     });
   }
 
-  private renderSimilarTitles(item: VODItem) {
-    const similar = State.vodItems
-      .filter((v) => v.id !== item.id && v.genres?.some((g) => item.genres?.includes(g)))
-      .slice(0, 16);
+  /**
+   * "Você também pode gostar", logo abaixo do elenco. Primeiro as sugestões do
+   * TMDB que existem no acervo (na ordem dele); com addon de vídeo, as que não
+   * estão no acervo também entram, porque o addon acha a fonte pelo id. O que
+   * faltar para encher a fileira vem do acervo, pelo gênero em comum.
+   * Antes dependia de `State.vodItems`, que só a Busca preenchia: sem passar
+   * pela Busca a fileira nunca aparecia.
+   */
+  private async renderSimilarTitles(item: VODItem) {
+    const LIMITE = 16;
+    const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const [sugestoes] = await Promise.all([
+      Api.fetchTMDBRecomendados(item),
+      Api.fetchFichas().catch(() => [] as VODItem[]),
+    ]);
+    if (this.currentItem !== item) return;
 
-    if (similar.length === 0) {
+    const acervo = Api.getSearchPool();
+    const porId = new Map<string, VODItem>();
+    const porTitulo = new Map<string, VODItem>();
+    for (const v of acervo) {
+      const tipo = v.isSeries ? 's' : 'f';
+      if (v.tmdbId && !porId.has(tipo + v.tmdbId)) porId.set(tipo + v.tmdbId, v);
+      if (!porTitulo.has(tipo + semAcento(v.title))) porTitulo.set(tipo + semAcento(v.title), v);
+    }
+
+    // Fora do acervo só entra com addon de vídeo, e nunca no perfil Kids
+    // (não há classificação etária para conferir).
+    const aceitaDeFora = Addons.hasStreamAddons() && !ehKids();
+    const escolhidos: VODItem[] = [];
+    const vistos = new Set<string>([item.id, (item.isSeries ? 's' : 'f') + semAcento(item.title)]);
+    const juntar = (v: VODItem) => {
+      const chave = (v.isSeries ? 's' : 'f') + semAcento(v.title);
+      if (escolhidos.length >= LIMITE || vistos.has(v.id) || vistos.has(chave)) return;
+      vistos.add(v.id);
+      vistos.add(chave);
+      escolhidos.push(v);
+    };
+    for (const s of sugestoes) {
+      const tipo = s.serie ? 's' : 'f';
+      const doAcervo = porId.get(tipo + s.tmdbId) || porTitulo.get(tipo + semAcento(s.titulo));
+      if (doAcervo) juntar(doAcervo);
+      else if (aceitaDeFora && s.poster) {
+        juntar({ id: `tmdb_${tipo}${s.tmdbId}`, title: s.titulo, isSeries: s.serie, tmdbId: s.tmdbId, poster: s.poster, genres: [], year: s.ano || undefined });
+      }
+    }
+    if (escolhidos.length < LIMITE && item.genres?.length) {
+      for (const v of acervo) {
+        if (escolhidos.length >= LIMITE) break;
+        if (v.isSeries === item.isSeries && v.genres?.some((g) => item.genres.includes(g))) juntar(v);
+      }
+    }
+
+    if (escolhidos.length === 0) {
       this.similarRail.getElement().style.display = 'none';
       this.ligarNavegacao();
       return;
     }
 
     this.similarRail.getElement().style.display = 'block';
-    const cards: CardModel[] = similar.map((v) => ({
+    const cards: CardModel[] = escolhidos.map((v) => ({
       id: `sim_${v.id}`,
       title: v.title,
-      subtitle: v.genres?.slice(0, 2).join(' · '),
+      subtitle: v.genres?.slice(0, 2).join(' · ') || (v.isSeries ? 'Série' : 'Filme'),
       image: v.poster,
       badge: v.year || (v.isSeries ? 'SÉRIE' : '4K'),
       badgeColor: v.isSeries ? '#7aa2ff' : '#4fe3d0',

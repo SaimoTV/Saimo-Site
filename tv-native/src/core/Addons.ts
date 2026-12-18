@@ -48,7 +48,7 @@ import {
   checkDebridAccount,
   resolveTorrentAcrossDebrid,
 } from '../../../src/utils/debridProtocol';
-import { DestaqueFila, VODItem } from './Api';
+import { Api, DestaqueFila, VODItem } from './Api';
 import { State } from './State';
 
 export interface TvAddonStreamOption {
@@ -652,12 +652,34 @@ export class Addons {
       }
     }
 
+    let imdbId = item.imdbId;
+    // Sem id nenhum (player aberto antes de a ficha buscá-lo): procura pelo nome.
+    if (!imdbId && !item.tmdbId) await Api.garantirTmdb(item).catch(() => {});
+    if (!imdbId && item.tmdbId) {
+      imdbId = (await resolveTmdbToImdb(item.tmdbId, item.isSeries).catch(() => null)) || undefined;
+    }
+
+    // OpenSubtitles, pelo mesmo serviço público que o site usa (sem chave, já em
+    // UTF-8). Antes a TV só tinha legenda se a pessoa instalasse um addon de
+    // legendas: sem addon, o menu vinha vazio.
+    if (imdbId && imdbId.indexOf('tt') === 0) {
+      const alvo = item.isSeries && season ? `series/${imdbId}:${season}:${episode || 1}` : `movie/${imdbId}`;
+      try {
+        const r = await fetch(`https://opensubtitles-v3.strem.io/subtitles/${alvo}.json`);
+        const json = r.ok ? ((await r.json()) as { subtitles?: { url?: string; lang?: string }[] }) : {};
+        const todas = json.subtitles || [];
+        const idiomas: [string, string, number][] = [
+          ['pob', 'Português (Brasil)', 5], ['por', 'Português (Portugal)', 3], ['eng', 'Inglês', 3], ['spa', 'Espanhol', 2],
+        ];
+        for (const [codigo, rotulo, limite] of idiomas) {
+          const doIdioma = todas.filter((l) => l.lang === codigo && l.url).slice(0, limite);
+          doIdioma.forEach((l, i) => pushSub(String(l.url), codigo, doIdioma.length > 1 ? `${rotulo} · ${i + 1}` : rotulo));
+        }
+      } catch { /* sem rede ou serviço fora: seguem as outras fontes */ }
+    }
+
     const addons = this.enabledList();
     if (addons.length > 0) {
-      let imdbId = item.imdbId;
-      if (!imdbId && item.tmdbId) {
-        imdbId = (await resolveTmdbToImdb(item.tmdbId, item.isSeries).catch(() => null)) || undefined;
-      }
       const ids = collectCandidateIds(item, imdbId);
       if (ids.length > 0) {
         const mediaType: 'movie' | 'series' = item.isSeries ? 'series' : 'movie';

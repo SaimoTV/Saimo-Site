@@ -84,10 +84,25 @@ class SaimoTVApp {
         State.emit('player-erro', err);
       },
       // O botão Áudio lista estas faixas.
-      onTracksReady: (audio) => {
+      onTracksReady: (audio, legendas) => {
         State.faixasAudio = audio || [];
+        State.faixasLegenda = legendas || [];
       },
+      onEnded: () => State.emit('player-fim'),
     });
+
+    // App em segundo plano (botão Home do controle, troca de entrada): o vídeo
+    // para e o player nativo da Samsung libera o decodificador; na volta, segue
+    // de onde estava. Só nas TVs: no navegador, trocar de aba não pausa.
+    // Recarregar ou fechar a página não passa pelo leave() do player: grava o ponto antes.
+    window.addEventListener('pagehide', () => State.emit('app-oculto'));
+
+    if (Platform.isTizen || Platform.isWebOS) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { State.emit('app-oculto'); player.suspender?.(); }
+        else player.retomar?.();
+      });
+    }
 
     // Menu Global do Topo
     this.menuGlobal = new MenuGlobal();
@@ -209,7 +224,7 @@ class SaimoTVApp {
       if (current === 'perfis') {
         State.emit('perfis-voltar');
       } else if (current === 'ficha') {
-        State.setScreen(State.previousScreen === 'player' ? 'home' : State.previousScreen);
+        State.setScreen(State.origemDaFicha);
       } else if (current === 'guide') {
         State.setScreen('live');
       } else if (current === 'ator') {

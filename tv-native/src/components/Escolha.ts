@@ -11,6 +11,10 @@ export interface OpcaoEscolha {
   marcada: boolean;
   /** Título de seção mostrado antes desta opção (não recebe foco). */
   secao?: string;
+  /** Miolo pronto no lugar do rótulo (quem monta escapa o texto). */
+  html?: string;
+  /** Classe a mais no botão. */
+  classe?: string;
   aoEscolher: () => void;
 }
 
@@ -56,7 +60,8 @@ export class Escolha {
     return !this.element.classList.contains('hidden');
   }
 
-  abrir(titulo: string, opcoes: OpcaoEscolha[]) {
+  abrir(titulo: string, opcoes: OpcaoEscolha[], classeDoPainel = '') {
+    this.element.querySelector('.tv-modal-content')!.className = `tv-modal-content tv-escolha ${classeDoPainel}`;
     this.devolverFoco = SpatialNav.getCurrent();
     this.titulo.textContent = titulo;
     this.lista.innerHTML = '';
@@ -69,9 +74,9 @@ export class Escolha {
         this.lista.appendChild(t);
       }
       const b = document.createElement('div');
-      b.className = `tv-btn nav-focusable ${o.marcada ? 'primary' : ''}`;
+      b.className = `tv-btn nav-focusable ${o.marcada ? 'primary' : ''} ${o.classe || ''}`;
       b.setAttribute('data-nav', 'true');
-      b.textContent = o.rotulo;
+      if (o.html) b.innerHTML = o.html; else b.textContent = o.rotulo;
       b.addEventListener('click', () => {
         this.fechar();
         o.aoEscolher();

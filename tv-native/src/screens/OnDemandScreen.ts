@@ -355,7 +355,7 @@ export class OnDemandScreen {
     for (let i = 0; i < lista.length; i += POR_FILEIRA) {
       const titulo = i === 0 ? `Resultados · ${total.toLocaleString('pt-BR')} títulos` : 'Mais resultados';
       const rail = new Rail(titulo, false);
-      rail.setCards(this.mapCards(lista.slice(i, i + POR_FILEIRA)));
+      rail.setCards(this.mapCards(lista.slice(i, i + POR_FILEIRA)), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     }
@@ -520,7 +520,7 @@ export class OnDemandScreen {
         continue;
       }
       const rail = new Rail(esc(f.titulo), false);
-      rail.setCards(this.mapCards(f.itens));
+      rail.setCards(this.mapCards(f.itens), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     }
@@ -542,7 +542,7 @@ export class OnDemandScreen {
     for (const [titulo, lista] of [['Filmes da sua lista', recentes(false)], ['Séries da sua lista', recentes(true)]] as [string, VODItem[]][]) {
       if (lista.length < 4) continue;
       const rail = new Rail(titulo, false);
-      rail.setCards(this.mapCards(lista));
+      rail.setCards(this.mapCards(lista), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     }
@@ -613,7 +613,7 @@ export class OnDemandScreen {
     matchingFilas.forEach((f) => {
       if (f.itens.length === 0) return;
       const rail = new Rail(f.titulo, false);
-      rail.setCards(this.mapCards(f.itens));
+      rail.setCards(this.mapCards(f.itens), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     });
@@ -630,7 +630,7 @@ export class OnDemandScreen {
     if (uniqueItems.length > 0) {
       const sortedAZ = uniqueItems.slice(0, 35).sort((a, b) => a.title.localeCompare(b.title));
       const azRail = new Rail('Explorar de A a Z', false);
-      azRail.setCards(this.mapCards(sortedAZ));
+      azRail.setCards(this.mapCards(sortedAZ), true);
       this.railsContainer.appendChild(azRail.getElement());
       this.dynamicRails.push(azRail);
     }
@@ -658,7 +658,7 @@ export class OnDemandScreen {
       if (itens.length < 6) continue;
       porGrupo[c.grupo] = (porGrupo[c.grupo] || 0) + 1;
       const rail = new Rail(esc(c.rotulo), false);
-      rail.setCards(this.mapCards(itens.slice(0, POR_FILEIRA)));
+      rail.setCards(this.mapCards(itens.slice(0, POR_FILEIRA)), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     }
@@ -679,7 +679,7 @@ export class OnDemandScreen {
       for (const f of allFilas) {
         if (!f.titulo.toLowerCase().includes(porNome) || f.itens.length === 0) continue;
         const rail = new Rail(f.titulo, false);
-        rail.setCards(this.mapCards(f.itens));
+        rail.setCards(this.mapCards(f.itens), true);
         this.railsContainer.appendChild(rail.getElement());
         this.dynamicRails.push(rail);
       }
@@ -722,7 +722,7 @@ export class OnDemandScreen {
     for (const f of fileiras) {
       if (f.itens.length < 4) continue;
       const rail = new Rail(f.titulo, false);
-      rail.setCards(this.mapCards(f.itens));
+      rail.setCards(this.mapCards(f.itens), true);
       this.railsContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     }
