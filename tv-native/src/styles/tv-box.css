@@ -77,7 +77,10 @@ body, html {
 .tv-card-progress-fill { height: 8px; background: #4FE3D0; }
 
 /* Botões e fichas */
-.tv-btn { height: 84px; padding: 0 44px; border-radius: 16px; font-size: 30px; font-weight: 500; background: rgba(255,255,255,.14); color: #fff; border: 0 !important; display: inline-flex; align-items: center; }
+/* O texto do botão fica numa linha só: numa fileira apertada ele não encolhe nem quebra ("Todos os Conteúdos" virava duas linhas). */
+.tv-btn { height: 84px; padding: 0 44px; border-radius: 16px; font-size: 30px; font-weight: 500; background: rgba(255,255,255,.14); color: #fff; border: 0 !important; display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0; }
+/* Fileira de categorias: o que não couber rola junto com o foco, em vez de espremer os botões. */
+.tv-category-chips { overflow-x: hidden; }
 .tv-btn.primary { background: rgba(255,255,255,.14); color: #fff; }
 .tv-btn.nav-focused { background: #fff !important; color: #0b0e14 !important; }
 .tv-ficha-screen { padding-top: var(--m, 116px); }
@@ -89,6 +92,65 @@ body, html {
 .tv-modal-overlay { background: rgba(0,0,0,.72); justify-content: flex-end; align-items: stretch; }
 .tv-modal-content { width: 1040px !important; max-width: 1040px !important; background: #0b0e14 !important; border: 0 !important; border-radius: 0 !important; padding: 88px 80px 64px 72px !important; }
 .tv-modal-title { color: #fff !important; font-size: 56px !important; font-weight: 500 !important; }
+
+/* Painel de fontes (Ao vivo e player) */
+.tv-fontes-dica { font-size: 24px; line-height: 1.35; color: rgba(255,255,255,.62); margin: 8px 0 28px; }
+.tv-fontes-lista { max-height: 760px; overflow-y: auto; scrollbar-width: none; }
+.tv-fontes-lista::-webkit-scrollbar { display: none; }
+.tv-fonte { width: 100%; margin-bottom: 10px; justify-content: flex-start; }
+.tv-fonte-nome { flex: 0 0 auto; }
+.tv-fonte-detalhe { margin-left: 16px; font-size: 22px; opacity: .7; overflow: hidden; text-overflow: ellipsis; }
+.tv-fonte-selo { margin-left: 16px; font-size: 20px; padding: 2px 10px; border-radius: 6px; border: 2px solid currentColor; opacity: .75; }
+.tv-fonte-uso { margin-left: auto; padding-left: 16px; font-size: 22px; color: #4fe3d0; }
+.tv-fonte.nav-focused .tv-fonte-uso { color: #0b0e14; }
+
+/*
+ * Painéis do player de filmes e séries (legendas, áudio, velocidade, tela,
+ * brilho, fontes): coluna estreita à direita, no mesmo desenho do menu da
+ * engrenagem. O vídeo continua visível à esquerda.
+ */
+#screen-player .tv-modal-overlay { background: linear-gradient(90deg, rgba(0,0,0,0) 0, rgba(0,0,0,.5) 50%, rgba(0,0,0,.85) 100%); }
+#screen-player .tv-modal-content { width: 620px !important; max-width: 620px !important; background: #12151c !important; padding: 72px 36px 48px !important; }
+#screen-player .tv-modal-title,
+#screen-player .tv-escolha-titulo { font-size: 40px !important; font-weight: 500 !important; color: #fff !important; margin: 0 0 22px 22px; }
+#screen-player .tv-fontes-dica { margin: -8px 22px 22px; font-size: 22px; }
+#screen-player .tv-escolha-lista { max-height: 860px; gap: 0; }
+#screen-player .tv-modal-content .tv-btn {
+  height: 76px; padding: 0 22px; margin-bottom: 6px; border-radius: 12px;
+  background: transparent; font-size: 28px; font-weight: 400; color: rgba(255,255,255,.86);
+  white-space: nowrap; overflow: hidden;
+}
+/* A opção marcada: cor de destaque e um visto à direita. */
+#screen-player .tv-modal-content .tv-btn.primary { color: #4fe3d0; background: transparent; box-shadow: none !important; }
+#screen-player .tv-modal-content .tv-escolha-lista .tv-btn.primary::after { content: '\2713'; margin-left: auto; padding-left: 16px; }
+#screen-player .tv-modal-content .tv-btn.nav-focused { background: #fff !important; color: #0b0e14 !important; border-color: #fff !important; font-weight: 500; }
+/* Episódios dentro do player: painel mais largo, uma linha por episódio com imagem e sinopse. */
+#screen-player .tv-modal-content.tv-escolha-eps { width: 860px !important; max-width: 860px !important; }
+#screen-player .tv-modal-content.tv-escolha-eps .tv-escolha-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#screen-player .tv-modal-content .tv-btn.tv-ep {
+  height: auto; padding: 14px; margin-bottom: 8px; align-items: flex-start; justify-content: flex-start;
+  white-space: normal; border: 3px solid transparent; color: #fff;
+}
+/* A lista rola e por isso corta o que passa dela: folga dos lados para a moldura do foco caber inteira. */
+#screen-player .tv-modal-content.tv-escolha-eps .tv-escolha-lista { padding: 6px 10px; margin: 0 -10px; }
+#screen-player .tv-modal-content .tv-btn.tv-ep.nav-focused { background: rgba(255,255,255,.16) !important; color: #fff !important; border: 3px solid #fff !important; box-shadow: none !important; outline: none !important; transform: none !important; font-weight: 400; }
+#screen-player .tv-modal-content .tv-escolha-lista .tv-btn.tv-ep.primary::after { content: none; }
+.tv-ep-capa { position: relative; flex: 0 0 224px; width: 224px; height: 126px; border-radius: 8px; overflow: hidden; background: #232733; }
+.tv-ep-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-ep-num { position: absolute; left: 8px; top: 6px; min-width: 34px; padding: 0 8px; border-radius: 6px; background: rgba(0,0,0,.66); color: #fff; font-size: 22px; font-weight: 500; line-height: 34px; text-align: center; }
+.tv-ep-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,.3); }
+.tv-ep-barra span { display: block; height: 100%; background: #4fe3d0; }
+.tv-ep-texto { flex: 1 1 auto; min-width: 0; margin-left: 20px; display: block; text-align: left; }
+.tv-ep-linha { display: flex; align-items: baseline; }
+.tv-ep-nome { flex: 1 1 auto; min-width: 0; font-size: 28px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-ep-dur { flex: 0 0 auto; margin-left: 16px; font-size: 22px; color: rgba(255,255,255,.62); }
+.tv-ep-visto { position: absolute; right: 8px; top: 6px; width: 34px; border-radius: 17px; background: #4fe3d0; color: #0b0e14; font-size: 22px; font-weight: 700; line-height: 34px; text-align: center; }
+.tv-ep-agora { display: block; margin-top: 2px; font-size: 20px; color: #4fe3d0; }
+.tv-ep-sinopse { margin-top: 6px; font-size: 21px; line-height: 1.3; color: rgba(255,255,255,.66); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tv-ep.nav-focused .tv-ep-sinopse { color: rgba(255,255,255,.9); -webkit-line-clamp: 3; }
+#screen-player .tv-modal-content .tv-btn.tv-ep-temporada { justify-content: space-between; margin-bottom: 14px; background: rgba(255,255,255,.1); color: #fff; }
+.tv-ep-trocar { font-size: 22px; opacity: .66; }
+#screen-player .tv-escolha-secao { margin: 18px 22px 8px; font-size: 20px; font-weight: 500; color: rgba(255,255,255,.5); }
 
 /* Ajustes */
 .tv-settings-section-title { color: #4FE3D0; font-size: 24px; font-weight: 500; letter-spacing: 1px; }
@@ -234,7 +296,7 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-escolha { width: 620px; max-width: 92%; background: #10141e; border: 1px solid rgba(255,255,255,.14); border-radius: 24px; padding: 32px 36px; }
 .tv-escolha-titulo { font-size: 30px; font-weight: 800; color: #fff; margin-bottom: 20px; }
 .tv-escolha-lista { display: flex; flex-direction: column; gap: 10px; max-height: 640px; overflow-y: auto; }
-.tv-escolha-lista .tv-btn { font-size: 22px; padding: 14px 22px; border-radius: 14px; }
+.tv-escolha-lista .tv-btn { font-size: 22px; padding: 14px 22px; border-radius: 14px; white-space: normal; }
 
 /* Boas-vindas (sem lista nenhuma) */
 .tv-boas-vindas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 160px; text-align: center; background: transparent; z-index: 5; }
@@ -378,14 +440,6 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 /* O cabeçalho começa logo abaixo do menu (não colado embaixo, deixando um vão vazio) */
 .tv-hero-banner { justify-content: flex-start; }
 
-/* Botões do player: ícone + texto numa linha só, cabem 10 na tela */
-.tv-osd-btn { height: 72px !important; padding: 0 16px !important; font-size: 25px !important; gap: 8px; white-space: nowrap; }
-.tv-osd-btn .tv-icone { width: 30px; height: 30px; flex: 0 0 auto; }
-.tv-osd-buttons { gap: 8px; flex-wrap: nowrap; }
-/* Série: 12 botões; com o espaço normal o último saía da tela. */
-.tv-osd-buttons .tv-osd-btn:nth-child(n) { padding: 0 11px !important; font-size: 23px !important; }
-.tv-osd-buttons .tv-osd-btn .tv-icone { width: 26px; height: 26px; }
-
 /* Busca: abaixo do menu e com o teclado grande o bastante para ler do sofá */
 .tv-search-layout { margin-top: var(--m, 116px); height: calc(1080px / var(--k, 1) - var(--m, 116px)); gap: 40px; }
 .tv-search-left { width: 800px; }
@@ -416,7 +470,8 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 /* Episódios: miniatura 16:9 do próprio episódio */
 .tv-rail-eps .tv-card-poster-wrap { width: 400px; height: 225px; }
 .tv-rail-eps .tv-card-poster-wrap .tv-card-img { object-fit: cover; }
-.tv-rail-eps .tv-card { width: 400px; }
+/* O cartão comum tem base de 272px; sem trocar a base a miniatura de 400px saía para fora dele. */
+.tv-rail-eps .tv-card { flex: 0 0 424px; width: 424px; }
 .tv-rail-eps .tv-card > .tv-card-title { font-size: 26px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .tv-rail-eps .tv-card > .tv-card-subtitle { font-size: 22px; }
 

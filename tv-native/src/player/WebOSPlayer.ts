@@ -235,6 +235,18 @@ export class WebOSPlayer implements TVPlayerInstance {
     this.video.pause();
   }
 
+  private tocavaAoSair = false;
+
+  suspender() {
+    this.tocavaAoSair = !this.video.paused && !!this.currentSource;
+    if (this.tocavaAoSair) this.video.pause();
+  }
+
+  retomar() {
+    if (this.tocavaAoSair) this.video.play().catch(() => {});
+    this.tocavaAoSair = false;
+  }
+
   resume() {
     this.video.play().catch(() => {});
   }

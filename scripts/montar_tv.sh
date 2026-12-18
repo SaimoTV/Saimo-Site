@@ -24,7 +24,18 @@ echo "==> Compilando motor nativo Smart TV (tv-native)..."
     npm install --silent
   fi
   # Chave das listas cifradas (tv-native/src/core/chavesListas.ts, fora do Git).
-  node scripts/chaves.mjs tizen webos
+  # Sem o arquivo de chaves (máquina de teste), o pacote sai com chave zerada: o app
+  # não abre o envelope cifrado e busca as listas pelo caminho comum. Serve para
+  # testar na TV; a versão das lojas (--loja) continua exigindo a chave de verdade.
+  if ! node scripts/chaves.mjs tizen webos; then
+    if [ -n "${SAIMO_LOJA:-}" ]; then echo "ERRO: a versão das lojas precisa das chaves das listas"; exit 1; fi
+    echo "    AVISO: sem chaves das listas, pacote de TESTE com chave zerada."
+    node -e "
+      const z = '[' + Array(32).fill(0).join(', ') + ']';
+      const b = \"{ id: 'sem-chave', a: \" + z + ', b: ' + z + ', c: ' + z + ' }';
+      require('fs').writeFileSync('src/core/chavesListas.ts', '// Gerado por montar_tv.sh SEM chaves (pacote de teste). Fora do Git.\\nexport const CHAVES_LISTAS = {\\n  tizen: ' + b + ',\\n  webos: ' + b + ',\\n};\\n');
+    "
+  fi
   npm run build
 )
 echo "==> Transpilando bundle para ES5 (compatibilidade webOS 3/4 e Tizen antigo)..."
@@ -50,10 +61,16 @@ preparar() { # preparar pasta
 echo "==> Samsung (Tizen Nativo)"
 T="$SAIDA/tizen"; preparar "$T"
 sed "s/%VERSAO%/$VERSAO/" tv/tizen/config.xml > "$T/config.xml"
+# API da Samsung (webapis.avplay): sem este script a janela não tem `webapis` e o app
+# cai no hls.js. O arquivo é da própria TV ($WEBAPIS é resolvido por ela), só na Samsung.
+sed -i '' 's#</head>#<script src="$WEBAPIS/webapis/webapis.js"></script></head>#' "$T/index.html"
+grep -q 'webapis/webapis.js' "$T/index.html" || { echo "ERRO: webapis.js não entrou no index.html da Samsung"; exit 1; }
 cp tv/tizen/icon.png "$T/"
 if command -v tizen >/dev/null && [ -n "${SAIMO_TIZEN_PERFIL:-}" ]; then
-  tizen package -t wgt -s "$SAIMO_TIZEN_PERFIL" -o "$SAIDA" -- "$T" >/dev/null
-  mv "$SAIDA"/SaimoTV.wgt "$SAIDA/SaimoTV-Samsung.wgt"
+  # Caminhos absolutos: o tizen resolve os relativos a partir da pasta dele. O .wgt
+  # sai com o nome do app do config.xml ("Saimo TV.wgt"), por isso o *.wgt.
+  tizen package -t wgt -s "$SAIMO_TIZEN_PERFIL" -o "$PWD/$SAIDA" -- "$PWD/$T" >/dev/null
+  mv "$SAIDA"/*.wgt "$SAIDA/SaimoTV-Samsung.wgt"
   echo "    assinado com o perfil $SAIMO_TIZEN_PERFIL"
 else
   ( cd "$T" && zip -qr "../SaimoTV-Samsung.wgt" . -x '.*' )

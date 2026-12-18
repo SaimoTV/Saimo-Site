@@ -41,6 +41,7 @@ export type MenuTab =
 export class State {
   static currentScreen: ScreenType = 'home';
   static previousScreen: ScreenType = 'home';
+  static origemDaFicha: ScreenType = 'home';
   static activeTab: MenuTab = 'inicio';
   /** A novelinha aberta no player vertical. */
   static currentNovelinha: Novelinha | null = null;
@@ -56,7 +57,11 @@ export class State {
   static currentAtor: { id: number; nome: string; foto?: string } | null = null;
   /** Faixas de áudio do vídeo em reprodução (preenchidas pelo player). */
   static faixasAudio: { index: number; name: string; language: string }[] = [];
+  /** Legendas embutidas no vídeo, quando o player desta TV consegue listá-las. */
+  static faixasLegenda: { index: number; name: string; language: string }[] = [];
   static currentSeasonIndex = 0;
+  /** O player abre o episódio salvo no progresso (card do "Continuar assistindo"). */
+  static retomarDoProgresso = false;
   static currentEpisodeIndex = 0;
 
   static unlockedExtras = false;
@@ -92,6 +97,11 @@ export class State {
 
     this.previousScreen = this.currentScreen;
     this.currentScreen = screen;
+    // De onde a ficha foi aberta: o Voltar dela leva para lá, mesmo depois de
+    // passar pelo player ou pela tela de um ator.
+    if (screen === 'ficha' && this.previousScreen !== 'player' && this.previousScreen !== 'ator' && this.previousScreen !== 'ficha') {
+      this.origemDaFicha = this.previousScreen;
+    }
 
     if (params?.vod) this.currentVOD = params.vod;
     if (params?.ator) this.currentAtor = params.ator;

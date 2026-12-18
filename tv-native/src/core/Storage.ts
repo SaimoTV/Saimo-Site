@@ -227,6 +227,21 @@ export class Storage {
     } catch { /* melhor esforço: segue sem */ }
   }
 
+  /**
+   * Série: marca de qual episódio continuar, do começo (posição 0). Usado quando
+   * o episódio anterior terminou; `saveProgress` não serve, porque ignora quem
+   * viu menos de 30 segundos.
+   */
+  static apontarEpisodio(prog: VODProgress) {
+    try {
+      const all = this.getAllProgress();
+      const antes = all[prog.title] as VODProgress | undefined;
+      if (antes && antes.season === prog.season && antes.episode === prog.episode) return;
+      all[prog.title] = { ...(antes?.ano ? { ano: antes.ano } : {}), ...(antes?.letra ? { letra: antes.letra } : {}), ...prog };
+      localStorage.setItem(this.PROGRESS_KEY, JSON.stringify(all));
+    } catch { /* melhor esforço: segue sem */ }
+  }
+
   static removeProgress(title: string) {
     try {
       const all = this.getAllProgress();

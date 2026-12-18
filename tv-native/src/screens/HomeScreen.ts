@@ -189,7 +189,14 @@ export class HomeScreen {
         if (p.imdbId && !vod.imdbId) vod.imdbId = p.imdbId;
         if (p.addonMetaId && !vod.addonMetaId) vod.addonMetaId = p.addonMetaId;
         if (p.addonType && !vod.addonType) vod.addonType = p.addonType;
-        State.setScreen('ficha', { vod });
+        // OK já retoma o vídeo (antes abria a ficha e pedia outro OK). O Voltar
+        // do player leva à ficha, com episódios e elenco.
+        State.currentVariantIndex = 0;
+        State.currentSeasonIndex = 0;
+        State.currentEpisodeIndex = 0;
+        State.retomarDoProgresso = true;
+        State.origemDaFicha = 'home';
+        State.setScreen('player', { vod });
       },
       onFocus: () => {
         this.heroBanner.setDefault(
@@ -273,7 +280,7 @@ export class HomeScreen {
     filas.forEach((f) => {
       if (f.itens.length === 0) return;
       const rail = new Rail(f.titulo, false);
-      rail.setCards(this.mapCards(f.itens));
+      rail.setCards(this.mapCards(f.itens), true);
       this.scrollContainer.appendChild(rail.getElement());
       this.dynamicRails.push(rail);
     });

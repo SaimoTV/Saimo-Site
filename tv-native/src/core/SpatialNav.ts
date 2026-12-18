@@ -29,6 +29,14 @@ export class SpatialNav {
     return !!this.currentElement?.closest('#tv-menu-global');
   }
 
+  /*
+   * As fileiras rolam com animação (scroll-behavior: smooth). Com a seta
+   * segurada, cada repetição reiniciava a animação e ela nunca alcançava o
+   * foco: o cartão focado saía da tela. Em rajada a rolagem é instantânea.
+   */
+  private static emRajada = false;
+  private static ultimaSeta = 0;
+
   /** Tira o foco de tudo: um painel com teclas próprias assume. */
   static pausado = false;
 
@@ -111,6 +119,9 @@ export class SpatialNav {
     // aqui é só uma classe, o elemento não tem o foco do navegador e nunca receberia o keydown.
     const focado = this.currentElement;
     if (focado && focado.offsetParent !== null && (digitando === null || digitando.tagName !== 'INPUT')
+        // Com Cmd/Ctrl/Alt é atalho do navegador (Cmd+R recarrega): antes o R do
+        // Cmd+R removia o cartão em foco do "Continuar assistindo" e ainda barrava a recarga.
+        && !e.metaKey && !e.ctrlKey && !e.altKey
         && [403, 404, 405, 46, 82, 77].indexOf(key) !== -1) {
       const acao = new CustomEvent('nav-key', { detail: key, cancelable: true });
       if (!focado.dispatchEvent(acao)) {
@@ -119,6 +130,11 @@ export class SpatialNav {
         return true;
       }
     }
+
+    // Tecla segurada ou toques seguidos: a rolagem das fileiras vai direto ao ponto.
+    const agora = Date.now();
+    this.emRajada = e.repeat || agora - this.ultimaSeta < 280;
+    if (key >= 37 && key <= 40) this.ultimaSeta = agora;
 
     let dir: Direction | null = null;
     if (key === 38) dir = 'up';
@@ -171,7 +187,33 @@ export class SpatialNav {
     }
 
     const currentRect = this.getRect(this.currentElement);
-    const candidates = this.getFocusables().filter((el) => el !== this.currentElement);
+
+    // Esquerda/direita dentro de uma fileira: o vizinho é o cartão ao lado. Sem isto
+    // cada tecla media todos os cartões da tela (1.400 numa lista grande).
+    if (dir === 'left' || dir === 'right') {
+      const vizinho = this.vizinhoNaFileira(this.currentElement, currentRect, dir);
+      if (vizinho) {
+        this.focus(vizinho);
+        return true;
+      }
+      // Ponta de uma fileira de uma linha só: para ali. Antes a busca geral achava
+      // um cartão "mais à direita" em outra fileira e o foco pulava para ela
+      // (segurando a seta, a pessoa atravessava a tela sem querer).
+      if (this.naPontaDaFileira(this.currentElement, dir)) return true;
+    }
+
+    // Cima/baixo a partir de uma fileira: vai para a fileira vizinha, no cartão
+    // mais alinhado. A busca por distância pulava a vizinha quando ela estava
+    // rolada para outro lado (subia de uma fileira direto para o menu do topo).
+    if (dir === 'up' || dir === 'down') {
+      const vizinho = this.cartaoDaFileiraVizinha(this.currentElement, currentRect, dir);
+      if (vizinho) {
+        this.focus(vizinho);
+        return true;
+      }
+    }
+
+    const candidates = this.candidatos(currentRect, dir).filter((el) => el !== this.currentElement);
 
     let bestCandidate: HTMLElement | null = null;
     let minDistance = Infinity;
@@ -193,6 +235,143 @@ export class SpatialNav {
     }
 
     return false;
+  }
+
+  private static SELETOR = '[data-nav="true"]:not([disabled]):not([data-nav-disabled="true"])';
+
+  private static navegavel(el: Element | null): el is HTMLElement {
+    return !!el && (el as HTMLElement).matches(this.SELETOR)
+      && (el as HTMLElement).offsetParent !== null
+      && (el as HTMLElement).style.display !== 'none' && (el as HTMLElement).style.visibility !== 'hidden';
+  }
+
+  /**
+   * O cartão para onde o foco vai ao subir ou descer de uma fileira: o mais
+   * alinhado na horizontal dentro da próxima fileira visível. Devolve null
+   * (e a busca geral decide) quando não há outra fileira desse lado, ou quando
+   * há algo navegável no caminho que não é fileira (filtros, botões).
+   */
+  private static cartaoDaFileiraVizinha(el: HTMLElement, de: NavRect, dir: 'up' | 'down'): HTMLElement | null {
+    const itens = el.parentElement;
+    const fileira = itens ? itens.parentElement : null;
+    if (!itens || !fileira || !itens.classList.contains('tv-rail-items') || !fileira.classList.contains('tv-rail')) return null;
+    if (this.trapContainer && !this.trapContainer.contains(fileira)) return null;
+    const primeiro = itens.firstElementChild, ultimo = itens.lastElementChild;
+    if (!primeiro || !ultimo || Math.abs(primeiro.getBoundingClientRect().top - ultimo.getBoundingClientRect().top) > 2) return null;
+
+    let v = (dir === 'up' ? fileira.previousElementSibling : fileira.nextElementSibling) as HTMLElement | null;
+    for (; v; v = (dir === 'up' ? v.previousElementSibling : v.nextElementSibling) as HTMLElement | null) {
+      if (v.offsetParent === null) continue; // escondida
+      if (!v.classList.contains('tv-rail')) {
+        if (v.querySelector(this.SELETOR)) return null;
+        continue;
+      }
+      const lista = v.querySelector('.tv-rail-items');
+      if (!lista) continue;
+      let melhor: HTMLElement | null = null;
+      let menor = Infinity;
+      for (let c = lista.firstElementChild; c; c = c.nextElementSibling) {
+        if (!this.navegavel(c)) continue;
+        const r = c.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - de.center.x);
+        if (d < menor) { menor = d; melhor = c; }
+        else if (melhor) break; // os centros só crescem: passou do mais próximo
+      }
+      if (melhor) return melhor;
+      // Fileira sem cartões: segue para a próxima.
+    }
+    return null;
+  }
+
+  /** Sem vizinho navegável desse lado, numa fileira de uma linha só. */
+  private static naPontaDaFileira(el: HTMLElement, dir: 'left' | 'right'): boolean {
+    const fileira = el.parentElement;
+    if (!fileira || !fileira.classList.contains('tv-rail-items')) return false;
+    let v = dir === 'left' ? el.previousElementSibling : el.nextElementSibling;
+    while (v && !this.navegavel(v)) v = dir === 'left' ? v.previousElementSibling : v.nextElementSibling;
+    if (v) return false;
+    const primeiro = fileira.firstElementChild as HTMLElement | null;
+    const ultimo = fileira.lastElementChild as HTMLElement | null;
+    if (!primeiro || !ultimo) return false;
+    return Math.abs(primeiro.getBoundingClientRect().top - ultimo.getBoundingClientRect().top) <= 2;
+  }
+
+  /** O cartão ao lado na mesma fileira (e na mesma linha: grade que quebra linha fica com a busca geral). */
+  private static vizinhoNaFileira(el: HTMLElement, de: NavRect, dir: 'left' | 'right'): HTMLElement | null {
+    const fileira = el.parentElement;
+    if (!fileira || !fileira.classList.contains('tv-rail-items')) return null;
+    if (this.trapContainer && !this.trapContainer.contains(fileira)) return null;
+    let v = dir === 'left' ? el.previousElementSibling : el.nextElementSibling;
+    while (v && !this.navegavel(v)) v = dir === 'left' ? v.previousElementSibling : v.nextElementSibling;
+    if (!v) return null;
+    const para = this.getRect(v as HTMLElement);
+    if (!this.isInDirection(de, para, dir) || Math.abs(para.center.y - de.center.y) > de.height / 2) return null;
+    return v as HTMLElement;
+  }
+
+  /**
+   * Quem pode receber o foco. Para cima e para baixo, de cada fileira de uma
+   * linha só entram os cartões mais próximos na horizontal (todos têm a mesma
+   * altura, então o melhor dela é sempre um deles): o resultado é o mesmo de
+   * medir todos, com poucas medições por fileira.
+   */
+  private static candidatos(de: NavRect, dir: Direction): HTMLElement[] {
+    if (dir === 'left' || dir === 'right') return this.getFocusables();
+
+    // Onde procurar: a armadilha de foco, ou o menu do topo mais a tela ativa.
+    const raizes: HTMLElement[] = [];
+    if (this.trapContainer) raizes.push(this.trapContainer);
+    else {
+      const menu = document.querySelector<HTMLElement>('.tv-menu-global');
+      if (menu && menu.style.display !== 'none') raizes.push(menu);
+      const tela = document.querySelector<HTMLElement>('.tv-screen:not(.hidden)');
+      if (tela) raizes.push(tela);
+    }
+    const visivel = (el: HTMLElement) => el.offsetParent !== null && !el.closest('.hidden')
+      && el.style.display !== 'none' && el.style.visibility !== 'hidden';
+
+    const saida: HTMLElement[] = [];
+    const fileiras = new Map<HTMLElement, HTMLElement[]>();
+    for (let r = 0; r < raizes.length; r++) {
+      const lista = raizes[r].querySelectorAll<HTMLElement>(this.SELETOR);
+      for (let i = 0; i < lista.length; i++) {
+        const el = lista[i];
+        const pai = el.parentElement;
+        // Cartão de fileira: só entra no grupo; quem for escolhido é conferido depois.
+        if (pai && pai.classList.contains('tv-rail-items')) {
+          const grupo = fileiras.get(pai);
+          if (grupo) grupo.push(el); else fileiras.set(pai, [el]);
+        } else if (visivel(el)) {
+          saida.push(el);
+        }
+      }
+    }
+
+    const minha = this.currentElement ? this.currentElement.parentElement : null;
+    fileiras.forEach((itens, fileira) => {
+      if (!visivel(fileira)) return;
+      const todos = () => { for (let i = 0; i < itens.length; i++) if (visivel(itens[i])) saida.push(itens[i]); };
+      if (itens.length < 6) { todos(); return; }
+      const primeiro = itens[0].getBoundingClientRect();
+      const ultimo = itens[itens.length - 1].getBoundingClientRect();
+      // Mais de uma linha, ordem invertida ou ponta escondida: mede todos, como antes.
+      if (primeiro.width === 0 || ultimo.width === 0 || Math.abs(primeiro.top - ultimo.top) > 2 || ultimo.left < primeiro.left) { todos(); return; }
+      // A própria fileira (uma linha só) não tem ninguém acima nem abaixo.
+      if (fileira === minha) return;
+      // Os centros crescem da esquerda para a direita: busca binária pelo mais próximo.
+      let a = 0, b = itens.length - 1;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        const r = itens[m].getBoundingClientRect();
+        if (r.left + r.width / 2 < de.center.x) a = m + 1; else b = m;
+      }
+      const perto: HTMLElement[] = [];
+      for (let i = Math.max(0, a - 2); i <= Math.min(itens.length - 1, a + 1); i++) perto.push(itens[i]);
+      // Um dos escolhidos escondido quebra a conta: mede a fileira inteira.
+      if (perto.some((el) => !visivel(el))) { todos(); return; }
+      for (let i = 0; i < perto.length; i++) saida.push(perto[i]);
+    });
+    return saida;
   }
 
   private static getFocusables(): HTMLElement[] {
@@ -233,11 +412,20 @@ export class SpatialNav {
       const screenList = activeScreen.querySelectorAll<HTMLElement>(
         '[data-nav="true"]:not([disabled]):not([data-nav-disabled="true"])'
       );
+      // Cartões da mesma fileira compartilham os mesmos ancestrais: o `.hidden`
+      // de cima é conferido uma vez por fileira, não por cartão.
+      let pai: HTMLElement | null = null;
+      let paiOculto = false;
       for (let i = 0; i < screenList.length; i++) {
         const el = screenList[i];
+        if (el.parentElement !== pai) {
+          pai = el.parentElement;
+          paiOculto = !!pai && !!pai.closest('.hidden');
+        }
         if (
+          !paiOculto &&
           el.offsetParent !== null &&
-          !el.closest('.hidden') &&
+          !el.classList.contains('hidden') &&
           el.style.display !== 'none' &&
           el.style.visibility !== 'hidden'
         ) {
@@ -304,6 +492,7 @@ export class SpatialNav {
       const elRect = el.getBoundingClientRect();
       const targetScroll =
         rail.scrollLeft + ((elRect.left - railRect.left) - (railRect.width / 2 - elRect.width / 2)) / k;
+      rail.style.scrollBehavior = this.emRajada ? 'auto' : '';
       rail.scrollLeft = targetScroll;
     }
 

@@ -30,16 +30,29 @@ export class HeroBanner {
     this.synopsisEl = this.element.querySelector('#hero-synopsis')!;
   }
 
+  private fundoMarcado: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * O fundo é uma imagem de tela inteira com máscara: baixar, decodificar e
+   * redesenhar a cada cartão por onde o foco passa travava a navegação. O texto
+   * troca na hora; a imagem só quando o foco para.
+   */
+  private trocarFundo(url: string) {
+    clearTimeout(this.fundoMarcado);
+    this.fundoMarcado = setTimeout(() => {
+      if (!url) { this.bgEl.style.display = 'none'; return; }
+      if (this.bgEl.getAttribute('src') !== url) this.bgEl.src = url;
+      this.bgEl.style.display = 'block';
+    }, 220);
+  }
+
   getElement(): HTMLElement {
     return this.element;
   }
 
   update(item: VODItem) {
     this.titleEl.textContent = item.title;
-    if (item.poster) {
-      this.bgEl.src = item.poster;
-      this.bgEl.style.display = 'block';
-    }
+    if (item.poster) this.trocarFundo(item.poster);
 
     const metaParts: string[] = [];
     if (item.year) metaParts.push(item.year);
@@ -56,11 +69,6 @@ export class HeroBanner {
     this.titleEl.textContent = title;
     this.metaEl.textContent = subtitle;
     this.synopsisEl.textContent = desc;
-    if (bgUrl) {
-      this.bgEl.src = bgUrl;
-      this.bgEl.style.display = 'block';
-    } else {
-      this.bgEl.style.display = 'none';
-    }
+    this.trocarFundo(bgUrl);
   }
 }

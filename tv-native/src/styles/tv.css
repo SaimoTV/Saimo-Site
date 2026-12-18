@@ -482,114 +482,86 @@ video {
   text-overflow: ellipsis;
 }
 
-/* Player OSD (Filmes e Séries) */
+/*
+ * Player de filmes e séries. Em cima, o título; embaixo, a barra e os
+ * controles. Sem `gap` (LG antiga não entende): os espaços são margens.
+ */
 .tv-player-osd {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 1920px;
-  padding: 50px 80px 40px;
-  background: linear-gradient(180deg, transparent 0%, rgba(7, 7, 9, 0.95) 100%);
+  position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
   z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-.tv-player-osd.hidden {
-  opacity: 0;
-  transform: translateY(40px);
   pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.74) 0, rgba(0, 0, 0, 0) 280px),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.9) 0, rgba(0, 0, 0, 0.6) 230px, rgba(0, 0, 0, 0) 480px);
 }
 
-.tv-osd-title-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+.tv-osd-topo { position: absolute; top: 60px; left: 96px; right: 96px; }
+.tv-osd-title { font-size: 46px; font-weight: 500; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-osd-linha2 { margin-top: 10px; font-size: 26px; line-height: 1.3; color: rgba(255, 255, 255, 0.7); }
+.tv-osd-ep { color: #ffffff; font-weight: 500; margin-right: 18px; }
+.tv-osd-ep:empty { display: none; }
 
-.tv-osd-title {
-  font-size: 28px;
-  font-weight: 800;
-}
+.tv-osd-base { position: absolute; left: 96px; right: 96px; bottom: 40px; pointer-events: auto; }
+.tv-osd-progress-line { display: flex; align-items: center; height: 40px; }
+.tv-osd-time { flex: 0 0 auto; width: 124px; font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; color: #ffffff; }
+.tv-osd-time-fim { text-align: right; color: rgba(255, 255, 255, 0.7); }
 
-.tv-osd-source-tag {
-  font-size: 16px;
-  font-weight: 700;
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: rgba(0, 227, 255, 0.2);
-  color: #00e3ff;
-}
+.tv-osd-seekbar { flex: 1; height: 6px; border: 0 !important; border-radius: 3px; background: rgba(255, 255, 255, 0.28); position: relative; }
+.tv-osd-seekbar.nav-focused { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.4) !important; }
+.tv-osd-seekbar-fill { height: 100%; min-width: 2px; background: #4fe3d0; border-radius: inherit; position: relative; }
 
-.tv-osd-progress-line {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.tv-osd-seekbar {
-  flex: 1;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  position: relative;
-  border: 2px solid transparent;
-  transition: height 0.12s ease, background 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
-}
-
-.tv-osd-seekbar.nav-focused {
-  height: 14px;
-  transform: translateZ(0) !important;
-  background: rgba(255, 255, 255, 0.35);
-  border-color: #00e3ff !important;
-  box-shadow: 0 0 0 4px rgba(0, 227, 255, 0.35), 0 0 24px rgba(0, 227, 255, 0.85) !important;
-}
-
-.tv-osd-seekbar-fill {
-  height: 100%;
-  background: #00e3ff;
-  border-radius: 4px;
-  position: relative;
-}
-
+/* O marcador e o tempo sobre ele só aparecem com o foco na barra. */
 .tv-osd-seekbar-fill::after {
-  content: '';
-  position: absolute;
-  right: -8px;
-  top: -5px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #00e3ff;
-  box-shadow: 0 0 12px rgba(0, 227, 255, 0.8);
-  transition: width 0.12s ease, height 0.12s ease, top 0.12s ease, right 0.12s ease;
+  content: ''; display: none; position: absolute; right: -14px; top: 50%; margin-top: -14px;
+  width: 28px; height: 28px; border-radius: 50%; background: #ffffff;
 }
+.tv-osd-bolha {
+  display: none; position: absolute; right: 0; bottom: 30px; transform: translateX(50%);
+  padding: 4px 14px; border-radius: 8px; background: #ffffff; color: #0b0e14;
+  font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tv-osd-seekbar.nav-focused .tv-osd-seekbar-fill::after,
+.tv-osd-seekbar.nav-focused .tv-osd-bolha { display: block; }
 
-.tv-osd-seekbar.nav-focused .tv-osd-seekbar-fill::after {
-  right: -12px;
-  top: -8px;
-  width: 26px;
-  height: 26px;
-  background: #ffffff;
-  border: 4px solid #00e3ff;
-  box-shadow: 0 0 18px rgba(0, 227, 255, 1);
-}
+/* Alinhados por baixo: os nomes ficam na mesma linha, mesmo com o botão do meio maior. */
+.tv-osd-buttons { display: flex; align-items: flex-end; margin-top: 14px; }
+.tv-osd-grupo { display: flex; align-items: flex-end; }
+.tv-osd-grupo.esq, .tv-osd-grupo.dir { flex: 1 1 0; }
+.tv-osd-grupo.dir { justify-content: flex-end; }
 
-.tv-osd-time {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.8);
+.tv-osd-btn, .tv-osd-btn.nav-focused, .tv-osd-seekbar.nav-focused { box-shadow: none !important; outline: none !important; transform: none !important; }
+.tv-osd-btn, .tv-osd-btn.nav-focused { background: transparent !important; border-color: transparent !important; }
+.tv-osd-btn { width: 112px; display: flex; flex-direction: column; align-items: center; color: #ffffff; cursor: pointer; }
+.tv-osd-bola { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.14); }
+.tv-osd-bola .tv-icone { width: 36px; height: 36px; }
+.tv-osd-rotulo { margin-top: 8px; font-size: 22px; line-height: 1.2; white-space: nowrap; color: rgba(255, 255, 255, 0.66); }
+.tv-osd-btn.menor { width: 96px; }
+.tv-osd-btn.menor.recolhido { visibility: hidden; }
+.tv-osd-btn.menor .tv-osd-bola { width: 54px; height: 54px; background: rgba(255, 255, 255, 0.1); }
+.tv-osd-btn.menor .tv-osd-bola .tv-icone { width: 28px; height: 28px; }
+.tv-osd-btn.menor .tv-osd-rotulo { font-size: 20px; }
+.tv-osd-btn.principal { width: 140px; }
+.tv-osd-btn.principal .tv-osd-bola { width: 92px; height: 92px; background: rgba(255, 255, 255, 0.22); }
+.tv-osd-btn.principal .tv-osd-bola .tv-icone { width: 52px; height: 52px; }
+/* Menu da engrenagem: abre para cima, encostado à direita. */
+.tv-osd-menu {
+  position: absolute; right: 0; bottom: 138px; width: 460px;
+  padding: 12px; border-radius: 18px;
+  background: #171a21; border: 2px solid rgba(255, 255, 255, 0.12);
 }
-
-.tv-osd-buttons {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 6px;
+.tv-osd-menu-item {
+  display: flex; align-items: center; height: 76px; padding: 0 22px; border-radius: 12px;
+  font-size: 28px; color: rgba(255, 255, 255, 0.86); cursor: pointer;
 }
+.tv-osd-menu-item .tv-icone { width: 34px; height: 34px; margin-right: 20px; flex: 0 0 auto; opacity: 0.85; }
+.tv-osd-menu-item.nav-focused {
+  background: #ffffff !important; color: #0b0e14 !important; border-color: #ffffff !important;
+  box-shadow: none !important; transform: none !important; font-weight: 500;
+}
+.tv-osd-menu-item.nav-focused .tv-icone { opacity: 1; }
+/* Foco: o círculo fica branco e o nome acende. */
+.tv-osd-btn.nav-focused .tv-osd-bola { background: #ffffff; color: #0b0e14; }
+.tv-osd-btn.nav-focused .tv-osd-rotulo { color: #ffffff; font-weight: 500; }
 
 .tv-btn {
   padding: 10px 24px;

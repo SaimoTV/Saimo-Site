@@ -94,6 +94,8 @@ export interface VODItem {
   /** Dados extras do TMDB para a ficha. */
   extras?: { rotulo: string; valor: string }[];
   tagline?: string;
+  /** Coleção do TMDB a que o filme pertence (trilogia, saga): os outros filmes dela abrem as sugestões. */
+  colecaoTmdb?: number;
   /** Título de uma lista do usuário (Minhas listas): de qual lista e como achar os episódios. */
   lista?: { id: string; grupo: string; adulto: boolean; novo: number; serie?: string; indice?: number };
   seasons?: {
@@ -1156,6 +1158,21 @@ export class Api {
     return id;
   }
 
+  /**
+   * Garante o id do TMDB do título, pelo catálogo ou pelo nome e ano. As
+   * legendas dependem dele, e o player pode abrir antes de a ficha buscá-lo
+   * (ou sem passar pela ficha, pelo "Continuar assistindo").
+   */
+  static async garantirTmdb(item: VODItem): Promise<void> {
+    if (item.tmdbId) return;
+    const ficha = this.fichasMap.get(item.title);
+    if (ficha?.tmdbId) { item.tmdbId = ficha.tmdbId; return; }
+    // O ano costuma vir só no nome: "Matrix (1999)".
+    const ano = item.year || (item.title.match(/\((\d{4})\)\s*$/)?.[1] ?? '');
+    const achado = await this.buscarTmdbPorTitulo({ ...item, year: ano } as VODItem).catch(() => 0);
+    if (achado) item.tmdbId = achado;
+  }
+
   // ===== ENRIQUECIMENTO TMDB (SINOPSE, BACKDROP, ELENCO) =====
   static async fetchTMDBDetails(item: VODItem): Promise<void> {
     const ficha = this.fichasMap.get(item.title);
@@ -1191,6 +1208,7 @@ export class Api {
 
       item.overview = data.overview || item.overview;
       item.rating = data.vote_average || item.rating;
+      if (data.belongs_to_collection?.id) item.colecaoTmdb = data.belongs_to_collection.id;
 
       if (data.backdrop_path) {
         item.backdrop = `https://image.tmdb.org/t/p/w1280${data.backdrop_path}`;
@@ -1303,6 +1321,51 @@ export class Api {
         })),
       };
     } catch { return null; }
+  }
+
+  /**
+   * Sugestões para um título. Primeiro os outros filmes da mesma coleção do
+   * TMDB (trilogia, saga), na ordem de lançamento: a recomendação dele sozinha
+   * costuma deixar as continuações de fora. Depois o "quem viu este também viu"
+   * (ou os similares, quando o título é pouco visto).
+   */
+  static async fetchTMDBRecomendados(item: VODItem): Promise<{
+    tmdbId: number; titulo: string; serie: boolean; ano: string; poster: string;
+  }[]> {
+    if (!item.tmdbId) return [];
+    const tipo = item.isSeries ? 'tv' : 'movie';
+    const pedir = async (caminho: string): Promise<Json> => {
+      try {
+        const res = await fetch(`${this.TMDB_BASE}/${caminho}?api_key=${this.TMDB_KEY}&language=pt-BR&page=1`);
+        return res.ok ? await res.json() : null;
+      } catch { return null; }
+    };
+    const lista = (d: Json, campo: string): Json[] => (d && Array.isArray(d[campo]) ? d[campo] : []);
+    const data = (r: Json) => String(r.release_date || r.first_air_date || '');
+
+    const [colecao, recomendados] = await Promise.all([
+      !item.isSeries && item.colecaoTmdb ? pedir(`collection/${item.colecaoTmdb}`) : Promise.resolve(null),
+      pedir(`${tipo}/${item.tmdbId}/recommendations`),
+    ]);
+    // Sem data (ainda não lançado) vai para o fim da saga.
+    const daSaga = lista(colecao, 'parts').slice().sort((a, b) => (data(a) || '9999').localeCompare(data(b) || '9999'));
+    let outros = lista(recomendados, 'results');
+    if (outros.length === 0) outros = lista(await pedir(`${tipo}/${item.tmdbId}/similar`), 'results');
+
+    const vistos = new Set<number>([item.tmdbId]);
+    const saida: { tmdbId: number; titulo: string; serie: boolean; ano: string; poster: string }[] = [];
+    for (const r of daSaga.concat(outros)) {
+      if (!r || !r.id || r.adult || !(r.title || r.name) || vistos.has(r.id)) continue;
+      vistos.add(r.id);
+      saida.push({
+        tmdbId: r.id,
+        titulo: r.title || r.name,
+        serie: item.isSeries,
+        ano: data(r).slice(0, 4),
+        poster: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : '',
+      });
+    }
+    return saida;
   }
 
   /** Imagens, títulos e sinopses reais dos episódios de uma temporada (TMDB). */

@@ -88,6 +88,7 @@ export class TizenAVPlayer implements TVPlayerInstance {
 
   private stopAvplay() {
     this.isPrepared = false;
+    this.suspenso = false;
     this.esquecerBusca();
     this.currentPosition = 0;
     this.currentDuration = 0;
@@ -324,6 +325,26 @@ export class TizenAVPlayer implements TVPlayerInstance {
     try {
       if (this.isPrepared) this.avplay.pause();
     } catch { /* melhor esforço: segue sem */ }
+  }
+
+  /*
+   * Segundo plano na Samsung: suspend() guarda o estado e solta o decodificador;
+   * restore() devolve o vídeo ao estado de antes (tocando ou pausado). É o par
+   * que a Samsung pede para apps com AVPlay.
+   */
+  private suspenso = false;
+
+  suspender() {
+    if (this.backend === 'hls') { this.fallbackHls?.suspender(); return; }
+    if (!this.isPrepared || this.suspenso) return;
+    try { this.avplay.suspend(); this.suspenso = true; } catch { try { this.avplay.pause(); } catch { /* segue sem */ } }
+  }
+
+  retomar() {
+    if (this.backend === 'hls') { this.fallbackHls?.retomar(); return; }
+    if (!this.suspenso) { if (this.isPrepared && !this.pausado) { try { this.avplay.play(); } catch { /* segue sem */ } } return; }
+    this.suspenso = false;
+    try { this.avplay.restore(); } catch (e) { console.warn('[TizenAVPlayer] restore falhou:', e); }
   }
 
   resume() {

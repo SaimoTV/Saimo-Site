@@ -9,7 +9,7 @@ import { painelFechouHa } from '../components/Escolha';
 import { MODOS_TELA, aplicarModoTela, guardarModoTela, limparModoTela, modoTelaAtual } from '../core/ModoTela';
 import { resolverDinamica } from '../core/Dinamica';
 import { State } from '../core/State';
-import { marcarAssistido, somarTempo } from '../../../src/services/assistidos';
+import { ehAssistido, marcarAssistido, somarTempo } from '../../../src/services/assistidos';
 import { estiloAtual } from '../../../src/plataforma/legendaEstilo';
 import { Storage, VODProgress } from '../core/Storage';
 import { Api } from '../core/Api';
@@ -74,6 +74,22 @@ function parseSubtitleCues(text: string): SubCue[] {
   return cues;
 }
 
+/**
+ * Temporada e episódio (posições nas listas) de onde a série parou, pelo
+ * progresso salvo. Sem progresso, ou sem aquele episódio na lista: o primeiro.
+ */
+function indicesDoProgresso(vod: { title: string; seasons?: { seasonNumber: number; episodes: { episodeNumber: number }[] }[] }): [number, number] {
+  const p = Storage.getProgress(vod.title);
+  const temporadas = vod.seasons || [];
+  if (!p || !p.season || temporadas.length === 0) return [0, 0];
+  let sIdx = temporadas.findIndex((t) => t.seasonNumber === p.season);
+  if (sIdx < 0) sIdx = p.season - 1 < temporadas.length ? Math.max(0, p.season - 1) : 0;
+  const eps = temporadas[sIdx]?.episodes || [];
+  let eIdx = eps.findIndex((e) => e.episodeNumber === p.episode);
+  if (eIdx < 0) eIdx = p.episode && p.episode - 1 < eps.length ? Math.max(0, p.episode - 1) : 0;
+  return [sIdx, eIdx];
+}
+
 export class PlayerScreen {
   private element: HTMLElement;
   private player: TVPlayerInstance;
@@ -83,7 +99,19 @@ export class PlayerScreen {
   private isPlaying = false;
   private duration = 0;
   private currentTime = 0;
+  /*
+   * Busca em andamento. A TV demora a chegar no ponto pedido e, nesse meio
+   * tempo, ainda informa a posição antiga (ou a do quadro-chave anterior).
+   * Antes o relógio de 2 s copiava essa posição velha por cima do alvo e o
+   * próximo toque partia dela: quatro toques viravam "avança 3 e volta 1".
+   */
+  private alvoDaBusca: number | null = null;
+  private buscaEnviadaEm = 0;
+  private buscaAgendada: ReturnType<typeof setTimeout> | undefined;
   private saveProgressTimer: ReturnType<typeof setTimeout> | undefined;
+  private batidas = 0;
+  private tempoAGravar = 0;
+  private entrada = 0;
   private nextEpisodeOverlay: HTMLElement;
   private countdownTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -158,6 +186,9 @@ export class PlayerScreen {
     State.on('player-erro', () => {
       if (State.currentScreen === 'player') this.failoverNextSource();
     });
+    State.on('player-fim', () => this.aoTerminar());
+    // App indo para segundo plano (botão Home da TV): guarda onde parou.
+    State.on('app-oculto', () => { if (State.currentScreen === 'player') this.gravarAgora(); });
   }
 
   getElement(): HTMLElement {
@@ -165,6 +196,21 @@ export class PlayerScreen {
   }
 
   async enter() {
+    // Enquanto o próximo vídeo carrega, o relógio de progresso fica parado. Ele
+    // lia a posição do vídeo ANTERIOR (ainda na tela) e gravava como se fosse do
+    // episódio novo: o episódio seguinte abria no minuto do anterior, e o
+    // "Continuar assistindo" apontava para o lugar errado.
+    clearInterval(this.saveProgressTimer);
+    this.saveProgressTimer = undefined;
+    this.currentTime = 0;
+    this.duration = 0;
+    // Só a entrada mais recente toca. Antes, apertar Voltar enquanto as fontes
+    // eram buscadas não cancelava nada: o vídeo começava depois, escondido
+    // atrás do Início, com som.
+    const vez = ++this.entrada;
+    const atual = () => vez === this.entrada && State.currentScreen === 'player';
+    const retomar = State.retomarDoProgresso;
+    State.retomarDoProgresso = false;
     this.aplicarEstiloDaLegenda();
     this.element.classList.remove('hidden');
     const vod = State.currentVOD;
@@ -184,6 +230,9 @@ export class PlayerScreen {
           await Addons.resolveSeriesEpisodes(vod);
         }
       }
+      if (!atual()) return;
+      // Veio do "Continuar assistindo": o episódio é o que ficou salvo.
+      if (retomar) [State.currentSeasonIndex, State.currentEpisodeIndex] = indicesDoProgresso(vod);
       const season = vod.seasons?.[State.currentSeasonIndex] || vod.seasons?.[0];
       const ep = season?.episodes?.[State.currentEpisodeIndex] || season?.episodes?.[0];
       const rawEpSources = (ep?.sources || vod.sources || []).filter((u) => u && u !== PENDING_ADDON_STREAM_URL);
@@ -204,6 +253,8 @@ export class PlayerScreen {
       }
       this.buildActiveSources(vod.sources || [], addonOpts);
     }
+
+    if (!atual()) return;
 
     // Retomada de algo visto por um add-on: começa pela mesma fonte (mesmo
     // link; senão o mesmo grupo do add-on; senão o mesmo add-on).
@@ -229,6 +280,7 @@ export class PlayerScreen {
     const chave = `${vod.title}|${vod.isSeries ? `${State.currentSeasonIndex}:${State.currentEpisodeIndex}` : ''}`;
     if (chave !== this.chaveAtual) { this.chaveAtual = chave; this.falhas = 0; this.aberturaPulada = false; }
     // Os números do vídeo anterior não valem para este.
+    this.esquecerBusca();
     this.currentTime = 0;
     this.duration = 0;
 
@@ -272,6 +324,7 @@ export class PlayerScreen {
           chosenOpt.debridResolved = true;
         }
       } catch (falha) {
+        if (!atual()) return;
         const debErr = falha as Error;
         console.warn('[PlayerScreen] Erro Debrid:', debErr);
         this.osd.setInfo(title, debErr?.message || 'Não foi possível resolver torrent no Debrid.');
@@ -282,6 +335,8 @@ export class PlayerScreen {
       streamUrl = await resolverDinamica(pedida);
     }
 
+    if (!atual()) return;
+
     if (streamUrl === null) {
       // O servidor afirma que não há vídeo em provedor nenhum: nem tenta tocar.
       this.osd.setInfo(title, 'Este título ainda não está disponível em nenhuma fonte. Tente de novo mais tarde.');
@@ -290,6 +345,10 @@ export class PlayerScreen {
     }
 
     this.clearExternalSubtitles();
+    this.externalSubtitles = [];
+    State.faixasLegenda = [];
+    this.faixaLegenda = -1;
+    this.buscandoLegendas = true;
     Addons.fetchMediaSubtitles(
       vod,
       vod.isSeries ? seasonNumForTitle : undefined,
@@ -299,9 +358,10 @@ export class PlayerScreen {
       .then((subs) => {
         if (State.currentScreen === 'player' && this.tituloAtual === title) {
           this.externalSubtitles = subs;
+          this.buscandoLegendas = false;
         }
       })
-      .catch(() => {});
+      .catch(() => { if (this.tituloAtual === title) this.buscandoLegendas = false; });
 
     try {
       LogoCarregando.mostrar((vod as { poster?: string; logo?: string }).poster || (vod as { logo?: string }).logo);
@@ -311,6 +371,8 @@ export class PlayerScreen {
         headers: chosenOpt?.headers,
         isLive: false,
       });
+      // Saiu da tela (ou trocou de vídeo) enquanto este abria: quem saiu já parou o player.
+      if (!atual()) return;
       LogoCarregando.esconder();
 
       // Retomada: verifica se havia progresso salvo
@@ -329,6 +391,7 @@ export class PlayerScreen {
       this.isPlaying = true;
       this.startProgressTracker();
     } catch (e) {
+      if (!atual()) return;
       LogoCarregando.esconder();
       console.warn('[PlayerScreen] Erro na fonte atual. Tentando failover automático...', e);
       this.failoverNextSource();
@@ -336,6 +399,8 @@ export class PlayerScreen {
   }
 
   leave() {
+    this.entrada++;
+    this.esquecerBusca();
     LogoCarregando.esconder();
     this.element.classList.add('hidden');
     this.osd.hide();
@@ -344,6 +409,7 @@ export class PlayerScreen {
     this.clearExternalSubtitles();
     this.hideNextEpisodePrompt();
     clearInterval(this.saveProgressTimer);
+    this.saveProgressTimer = undefined;
     this.saveCurrentProgress();
     this.player.stop();
     const v = document.getElementById('tv-video') as HTMLVideoElement | null;
@@ -436,10 +502,14 @@ export class PlayerScreen {
   private startProgressTracker() {
     clearInterval(this.saveProgressTimer);
     this.saveProgressTimer = setInterval(() => {
-      this.currentTime = this.player.getCurrentTime();
+      this.currentTime = this.posicaoAtual();
       this.duration = this.player.getDuration();
       this.osd.updateProgress(this.currentTime, this.duration);
-      this.saveCurrentProgress();
+      // A barra anda a cada 2 s; gravar na memória da TV, só a cada 10 s (e ao
+      // pausar, sair ou trocar de episódio). Antes eram três gravações a cada
+      // 2 s, cada uma relendo e reescrevendo tudo, no meio do vídeo.
+      if (this.isPlaying) this.tempoAGravar += 2;
+      if (++this.batidas % 5 === 0) this.saveCurrentProgress();
 
       // Pular abertura automático se configurado nas preferências
       const prefs = Storage.getPrefs();
@@ -465,12 +535,34 @@ export class PlayerScreen {
   private saveCurrentProgress() {
     if (!State.currentVOD || this.currentTime < 10) return;
     // Estatísticas: o tempo de tela (a cada 2 s tocando) e a conclusão (passou de 90%).
-    if (this.isPlaying) somarTempo(2);
+    if (this.tempoAGravar > 0) { somarTempo(Math.min(120, this.tempoAGravar)); this.tempoAGravar = 0; }
     if (this.duration > 0 && this.currentTime / this.duration >= 0.9) {
       const serie = State.currentVOD.isSeries;
-      marcarAssistido(State.currentVOD.title, serie ? State.currentSeasonIndex + 1 : undefined, serie ? State.currentEpisodeIndex + 1 : undefined, this.duration);
+      // Pelos números de verdade do episódio, como a ficha confere (antes ia a
+      // posição na lista, e o "visto" caía no vizinho quando faltava um episódio).
+      const [t, e] = serie ? this.numerosDoEpisodio() : [undefined, undefined];
+      marcarAssistido(State.currentVOD.title, t, e, this.duration);
     }
     const vod = State.currentVOD;
+    // Episódio praticamente no fim (créditos) e há outro depois: o "Continuar"
+    // passa a apontar para o próximo, do começo. Antes o progresso da série era
+    // apagado aqui e ela sumia do "Continuar assistindo" (ou voltava para os
+    // créditos do episódio já visto).
+    if (vod.isSeries && this.duration > 0 && this.currentTime / this.duration > 0.95) {
+      const proximo = this.proximoEpisodio();
+      if (proximo) {
+        const t = vod.seasons?.[proximo[0]];
+        const e = t?.episodes?.[proximo[1]];
+        Storage.apontarEpisodio({
+          title: vod.title, position: 0, duration: 0, percent: 0, updatedAt: Date.now(),
+          season: t?.seasonNumber || proximo[0] + 1, episode: e?.episodeNumber || proximo[1] + 1,
+          tipo: 's',
+          ...(vod.year ? { ano: String(vod.year) } : {}),
+          ...this.dadosDoAddon(),
+        });
+        return;
+      }
+    }
     // Filme vai sem temporada (antes ia como T1:E1 e a conta o tratava como série);
     // série vai com os números de verdade, não a posição na lista.
     const [temporada, episodio] = vod.isSeries ? this.numerosDoEpisodio() : [0, 0];
@@ -534,6 +626,7 @@ export class PlayerScreen {
   doInicio() {
     this.aberturaPulada = true;
     this.hideNextEpisodePrompt();
+    this.esquecerBusca();
     this.player.seek(0);
     this.currentTime = 0;
     if (!this.isPlaying) this.togglePlay();
@@ -546,18 +639,54 @@ export class PlayerScreen {
     this.aberturaPulada = true;
     // Antes do primeiro tique a duração ainda é 0, e o limite jogaria tudo para o começo.
     const duracao = this.duration || this.player.getDuration();
-    const pedido = Math.max(0, this.currentTime + deltaSec);
+    // Toques seguidos somam a partir do alvo, não do que o player ainda informa.
+    // Sem busca pendente parte de onde o vídeo está agora (o relógio da tela tem até 2 s de atraso).
+    const agora = this.player.getCurrentTime();
+    const base = this.alvoDaBusca !== null ? this.alvoDaBusca : agora > 0 ? agora : this.currentTime;
+    const pedido = Math.max(0, base + deltaSec);
     const target = duracao > 0 ? Math.min(duracao, pedido) : pedido;
-    this.player.seek(target);
+    this.alvoDaBusca = target;
     this.currentTime = target;
     this.osd.updateProgress(this.currentTime, this.duration);
     this.osd.show();
+    // O primeiro toque vai na hora; os seguintes, em rajada, viram um pedido só
+    // com o destino final (cada busca refaz o buffer da TV).
+    clearTimeout(this.buscaAgendada);
+    const espera = 350 - (Date.now() - this.buscaEnviadaEm);
+    if (espera <= 0) this.enviarBusca();
+    else this.buscaAgendada = setTimeout(() => this.enviarBusca(), espera);
+  }
+
+  private enviarBusca() {
+    if (this.alvoDaBusca === null) return;
+    this.buscaEnviadaEm = Date.now();
+    this.player.seek(this.alvoDaBusca);
+  }
+
+  private esquecerBusca() {
+    clearTimeout(this.buscaAgendada);
+    this.alvoDaBusca = null;
+    this.buscaEnviadaEm = 0;
+  }
+
+  /** A posição para mostrar e salvar: durante uma busca vale o alvo, não o que o player informa. */
+  private posicaoAtual(): number {
+    const real = this.player.getCurrentTime();
+    if (this.alvoDaBusca === null) return real;
+    const pendente = Date.now() - this.buscaEnviadaEm < 350;
+    // Chegou perto do alvo (o player para no quadro-chave anterior), ou passaram
+    // 8 s sem chegar: volta a valer o que o player informa.
+    const chegou = !pendente && Math.abs(real - this.alvoDaBusca) <= 6;
+    const desistiu = !pendente && Date.now() - this.buscaEnviadaEm > 8000;
+    if (chegou || desistiu) { this.alvoDaBusca = null; return real; }
+    return this.alvoDaBusca;
   }
 
   togglePlay() {
     if (this.isPlaying) {
       this.player.pause();
       this.isPlaying = false;
+      this.gravarAgora();
     } else {
       this.player.resume();
       this.isPlaying = true;
@@ -582,6 +711,8 @@ export class PlayerScreen {
   }
 
   private faixaAudio = 0;
+  private faixaLegenda = -1;
+  private buscandoLegendas = false;
   private velocidade = 1;
 
   selectTela() {
@@ -621,22 +752,56 @@ export class PlayerScreen {
     const vod = State.currentVOD;
     const temporadas = vod?.seasons || [];
     if (!vod?.isSeries || temporadas.length === 0) return;
-    const abrirEpisodios = async (si: number) => {
-      // Nomes reais dos episódios (TMDB), se ainda não vieram para esta temporada.
-      await Api.fetchTMDBSeason(vod, si).catch(() => false);
-      const t = temporadas[si];
-      this.subtitleModal.abrir(`Temporada ${t.seasonNumber ?? si + 1}`, t.episodes.map((ep, i) => ({
-        rotulo: `E${ep.episodeNumber ?? i + 1}  ·  ${ep.title || `Episódio ${i + 1}`}`,
-        marcada: si === State.currentSeasonIndex && i === State.currentEpisodeIndex,
-        aoEscolher: () => { State.currentSeasonIndex = si; this.switchEpisode(i); },
+    const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    const abrirTemporadas = () => {
+      this.subtitleModal.abrir('Temporadas', temporadas.map((t, si) => ({
+        rotulo: `Temporada ${t.seasonNumber ?? si + 1}  ·  ${t.episodes.length} episódios`,
+        marcada: si === State.currentSeasonIndex,
+        aoEscolher: () => { setTimeout(() => abrirEpisodios(si), 0); },
       })));
     };
-    if (temporadas.length === 1) { abrirEpisodios(0); return; }
-    this.subtitleModal.abrir('Temporadas', temporadas.map((t, si) => ({
-      rotulo: `Temporada ${t.seasonNumber ?? si + 1}  ·  ${t.episodes.length} episódios`,
-      marcada: si === State.currentSeasonIndex,
-      aoEscolher: () => { setTimeout(() => abrirEpisodios(si), 0); },
-    })));
+    // Lista no jeito dos streamings: imagem, número, título, duração e sinopse de cada
+    // episódio; o que está tocando vem marcado e com a barra de quanto já foi visto.
+    const abrirEpisodios = async (si: number) => {
+      // Nomes, imagens e sinopses reais (TMDB), se ainda não vieram para esta temporada.
+      await Api.fetchTMDBSeason(vod, si).catch(() => false);
+      if (State.currentScreen !== 'player' || State.currentVOD !== vod) return;
+      const t = temporadas[si];
+      const visto = this.duration > 0 ? Math.max(0, Math.min(100, Math.round((this.posicaoAtual() / this.duration) * 100))) : 0;
+      const opcoes: OpcaoEscolha[] = t.episodes.map((ep, i) => {
+        const tocando = si === State.currentSeasonIndex && i === State.currentEpisodeIndex;
+        const num = ep.episodeNumber ?? i + 1;
+        const nome = ep.title && !/^epis[óo]dio\s*\d+$/i.test(ep.title.trim()) ? ep.title : `Episódio ${num}`;
+        return {
+          rotulo: nome,
+          marcada: tocando,
+          classe: 'tv-ep',
+          html: `
+            <span class="tv-ep-capa">
+              ${ep.thumb ? `<img src="${esc(ep.thumb)}" loading="lazy" decoding="async" alt="" onerror="this.style.display='none'" />` : ''}
+              <span class="tv-ep-num">${num}</span>
+              ${!tocando && ehAssistido(vod.title, t.seasonNumber ?? si + 1, num) ? '<span class="tv-ep-visto">✓</span>' : ''}
+              ${tocando ? `<span class="tv-ep-barra"><span style="width:${visto}%"></span></span>` : ''}
+            </span>
+            <span class="tv-ep-texto">
+              <span class="tv-ep-linha"><span class="tv-ep-nome">${esc(nome)}</span>${ep.duracao ? `<span class="tv-ep-dur">${esc(ep.duracao)}</span>` : ''}</span>
+              ${tocando ? '<span class="tv-ep-agora">Assistindo agora</span>' : ''}
+              ${ep.overview ? `<span class="tv-ep-sinopse">${esc(ep.overview)}</span>` : ''}
+            </span>`,
+          aoEscolher: () => { if (!tocando) { State.currentSeasonIndex = si; this.switchEpisode(i); } },
+        };
+      });
+      if (temporadas.length > 1) {
+        opcoes.unshift({
+          rotulo: '', marcada: false, classe: 'tv-ep-temporada',
+          html: `<span>Temporada ${t.seasonNumber ?? si + 1}</span><span class="tv-ep-trocar">Trocar de temporada</span>`,
+          aoEscolher: () => { setTimeout(abrirTemporadas, 0); },
+        });
+      }
+      this.subtitleModal.abrir(temporadas.length > 1 ? vod.title : `Temporada ${t.seasonNumber ?? si + 1}`, opcoes, 'tv-escolha-eps');
+    };
+    // Abre direto na temporada que está tocando; trocar de temporada é a primeira linha.
+    abrirEpisodios(Math.min(State.currentSeasonIndex, temporadas.length - 1));
   }
 
   /** Botão Próximo: vai ao episódio seguinte (ou à primeira da próxima temporada). */
@@ -659,21 +824,29 @@ export class PlayerScreen {
     const opcoes: OpcaoEscolha[] = [
       {
         rotulo: 'Desativar legendas',
-        marcada: this.currentExtSubIndex === -1,
+        marcada: this.currentExtSubIndex === -1 && this.faixaLegenda === -1,
         aoEscolher: () => {
           this.clearExternalSubtitles();
+          this.faixaLegenda = -1;
           this.player.setSubtitleTrack(-1);
         },
       },
-      {
-        rotulo: 'Faixa interna do vídeo (Track 1)',
-        marcada: false,
+    ];
+
+    // Legendas embutidas: só as que o vídeo tem de verdade. Antes havia uma
+    // opção fixa "Faixa interna (Track 1)" que aparecia sempre e, na maioria
+    // dos vídeos, não fazia nada.
+    State.faixasLegenda.forEach((f, i) => {
+      opcoes.push({
+        rotulo: `${f.name || f.language || `Legenda ${i + 1}`} · do vídeo`,
+        marcada: this.faixaLegenda === i,
         aoEscolher: () => {
           this.clearExternalSubtitles();
-          this.player.setSubtitleTrack(0);
+          this.faixaLegenda = i;
+          this.player.setSubtitleTrack(f.index ?? i);
         },
-      },
-    ];
+      });
+    });
 
     for (let i = 0; i < this.externalSubtitles.length; i++) {
       const idx = i;
@@ -682,9 +855,17 @@ export class PlayerScreen {
         rotulo: sub.label,
         marcada: this.currentExtSubIndex === idx,
         aoEscolher: () => {
+          this.faixaLegenda = -1;
           this.activateExternalSubtitle(idx);
         },
       });
+    }
+
+    if (opcoes.length === 1) {
+      // A lista vem da rede e pode ainda estar a caminho.
+      this.osd.setInfo(this.tituloAtual, this.buscandoLegendas ? 'Buscando legendas, tente de novo em instantes' : 'Nenhuma legenda encontrada para este vídeo');
+      this.osd.show();
+      return;
     }
 
     this.subtitleModal.abrir('Legendas', opcoes);
@@ -714,10 +895,12 @@ export class PlayerScreen {
 
   switchEpisode(epIdx: number) {
     // O tempo do episódio anterior não pode ser salvo como se fosse deste.
+    this.esquecerBusca();
     this.currentTime = 0;
     this.duration = 0;
     State.currentEpisodeIndex = epIdx;
     State.currentVariantIndex = 0;
+    this.apontarParaEste();
     this.enter();
   }
 
@@ -747,6 +930,58 @@ export class PlayerScreen {
     SpatialNav.setTrap(null);
   }
 
+  /** Trocou de episódio: o "Continuar" já passa a apontar para ele, do começo. */
+  private apontarParaEste() {
+    const vod = State.currentVOD;
+    if (!vod || !vod.isSeries) return;
+    const [t, e] = this.numerosDoEpisodio();
+    Storage.apontarEpisodio({
+      title: vod.title, position: 0, duration: 0, percent: 0, updatedAt: Date.now(),
+      season: t, episode: e, tipo: 's',
+      ...(vod.year ? { ano: String(vod.year) } : {}),
+      ...(vod.tmdbId ? { tmdbId: vod.tmdbId } : {}), ...(vod.imdbId ? { imdbId: vod.imdbId } : {}),
+      ...(vod.addonMetaId ? { addonMetaId: vod.addonMetaId } : {}), ...(vod.addonType ? { addonType: vod.addonType } : {}),
+    });
+  }
+
+  /** Lê a posição do player e grava o progresso na hora (pausa, app em segundo plano). */
+  private gravarAgora() {
+    if (!this.saveProgressTimer) return; // nada tocando ainda
+    this.currentTime = this.posicaoAtual();
+    this.duration = this.player.getDuration() || this.duration;
+    this.saveCurrentProgress();
+  }
+
+  /**
+   * O vídeo chegou ao fim. Antes ninguém ouvia este aviso: o filme ficava
+   * parado no último quadro, com o botão "Pausar", até a pessoa apertar Voltar.
+   */
+  private aoTerminar() {
+    const vod = State.currentVOD;
+    if (State.currentScreen !== 'player' || !vod) return;
+    const dur = this.player.getDuration() || this.duration;
+    // Fonte que cai no meio também avisa "fim": só vale perto do fim de verdade.
+    if (dur > 0 && Math.max(this.player.getCurrentTime(), this.currentTime) < dur - 30) return;
+    if (dur > 0) {
+      this.currentTime = dur;
+      this.duration = dur;
+      this.saveCurrentProgress(); // marca como visto; série aponta para o próximo
+    }
+    if (this.countdownTimer) return; // o aviso de próximo episódio já está contando
+    if (vod.isSeries && this.temProximoEpisodio()) { this.playNextEpisode(); return; }
+    State.setScreen('ficha');
+  }
+
+  /** Posições (temporada, episódio) do episódio seguinte, ou null no último. */
+  private proximoEpisodio(): [number, number] | null {
+    const temporadas = State.currentVOD?.seasons || [];
+    const t = temporadas[State.currentSeasonIndex];
+    if (!t) return null;
+    if (State.currentEpisodeIndex + 1 < t.episodes.length) return [State.currentSeasonIndex, State.currentEpisodeIndex + 1];
+    if (State.currentSeasonIndex + 1 < temporadas.length && temporadas[State.currentSeasonIndex + 1].episodes.length > 0) return [State.currentSeasonIndex + 1, 0];
+    return null;
+  }
+
   /** Há episódio depois deste (na temporada ou na seguinte)? Sem isto o último episódio voltava ao primeiro. */
   private temProximoEpisodio(): boolean {
     const temporadas = State.currentVOD?.seasons || [];
@@ -767,6 +1002,7 @@ export class PlayerScreen {
     this.currentTime = 0;
     this.duration = 0;
     State.currentVariantIndex = 0;
+    this.apontarParaEste();
     this.enter();
   }
 
@@ -795,11 +1031,14 @@ export class PlayerScreen {
     if (
       this.sourceModal.isOpen() ||
       this.subtitleModal.aberta() ||
+      this.osd.menuAberto() ||
       !this.nextEpisodeOverlay.classList.contains('hidden')
     ) {
       if (e.keyCode === 10009 || e.keyCode === 461 || e.keyCode === 8 || e.keyCode === 27) {
         e.preventDefault();
         e.stopImmediatePropagation();
+        // O menu da engrenagem fecha sozinho; os painéis e o aviso, juntos.
+        if (this.osd.menuAberto()) { this.osd.fecharMenu(); return; }
         this.sourceModal.close();
         this.subtitleModal.fechar();
         this.hideNextEpisodePrompt();
@@ -896,6 +1135,9 @@ export class PlayerScreen {
       }
     } else if (isBack) {
       e.preventDefault();
+      // Para aqui: o tratador geral de teclas vinha logo depois, via a tela já
+      // como "ficha" e voltava mais uma. Um Voltar no player caía no Início.
+      e.stopImmediatePropagation();
       State.setScreen('ficha');
     }
   }
