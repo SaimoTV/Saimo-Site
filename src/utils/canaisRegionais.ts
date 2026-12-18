@@ -19,7 +19,6 @@ export const TITULOS: Record<ModoRegional, { titulo: string; detalhe: string }> 
 
 const CH_MODO = 'saimo-regionais-modo';
 const CH_ESC = 'saimo-regionais-escolhidos';
-const CH_PERG = 'saimo-regionais-perguntado';
 const ouvintes = new Set<() => void>();
 const aviso = () => ouvintes.forEach((f) => f());
 
@@ -35,10 +34,9 @@ export function modoRegional(): ModoRegional {
 export function escolhidosRegionais(): string[] {
   try { const l = JSON.parse(ler(CH_ESC) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 }
-export const regionaisPerguntado = () => ler(CH_PERG) === '1';
 const CH_EM = 'saimo-regionais-em';
 export const regionaisEm = () => Number(ler(CH_EM)) || 0;
-export function definirModoRegional(m: ModoRegional) { gravar(CH_MODO, m); gravar(CH_PERG, '1'); gravar(CH_EM, String(Date.now())); aviso(); }
+export function definirModoRegional(m: ModoRegional) { gravar(CH_MODO, m); gravar(CH_EM, String(Date.now())); aviso(); }
 export function definirEscolhidosRegionais(l: string[]) { gravar(CH_ESC, JSON.stringify(l)); gravar(CH_EM, String(Date.now())); aviso(); }
 
 /** Ajuste que veio da conta: vale se for mais novo que o daqui. */
@@ -47,7 +45,6 @@ export function aplicarRegionaisDaConta(r: unknown): boolean {
   const em = Number(o?.em) || 0;
   if (!o || em <= regionaisEm() || !['todos', 'escolher', 'agrupar'].includes(String(o.modo))) return false;
   gravar(CH_MODO, String(o.modo));
-  gravar(CH_PERG, '1');
   gravar(CH_ESC, JSON.stringify(Array.isArray(o.escolhidos) ? o.escolhidos : []));
   gravar(CH_EM, String(em));
   aviso();
@@ -57,13 +54,25 @@ export function aplicarRegionaisDaConta(r: unknown): boolean {
 /** Assinatura que muda quando qualquer ajuste muda (para memoizar). */
 export const assinaturaRegionais = () => `${modoRegional()}|${ler(CH_ESC) || ''}`;
 
+const MARCAS = /[\u0300-\u036f]/g;
+const NAO_ALFA = /[^a-z0-9]+/g;
 const normalizar = (s: string) =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  s.normalize('NFD').replace(MARCAS, '').toLowerCase().replace(NAO_ALFA, ' ').trim();
+const REDES_NORM = new Map(REDES.map((r) => [normalizar(r), r]));
+const cacheRegional = new Map<string, { rede: string; praca: string } | null>();
 
 /** { rede, praca } se o nome é de um canal regional das quatro redes; praça vazia é o nacional. */
 export function regionalDe(nome: string): { rede: string; praca: string } | null {
+  const salvo = cacheRegional.get(nome);
+  if (salvo !== undefined) return salvo;
+  const resultado = calcularRegional(nome);
+  cacheRegional.set(nome, resultado);
+  return resultado;
+}
+
+function calcularRegional(nome: string): { rede: string; praca: string } | null {
   const palavras = normalizar(nome).split(' ').filter(Boolean);
-  const rede = REDES.find((r) => normalizar(r) === palavras[0]);
+  const rede = REDES_NORM.get(palavras[0]);
   if (!rede) return null;
   const resto = palavras.slice(1);
   while (resto.length && ETIQUETAS.has(resto[resto.length - 1])) resto.pop();

@@ -1,6 +1,4 @@
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
-import { PerguntaRegionais } from './components/CanaisRegionaisAjuste';
-import { nomesDasPracas } from './utils/canaisRegionais';
 import { ConnectTv } from './connect/ConnectTv';
 import { HashRouter, BrowserRouter, Routes, Route, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
@@ -268,7 +266,6 @@ function TVPage() {
     <div className={`page-container tv-page ${isTheaterMode ? 'theater-mode' : ''} ${deitado ? 'deitado' : ''} ${deitado && (selectedMovie || selectedChannel) ? 'tocando' : ''}`}>
       {/* Header Global com auto-hide no Live TV (aparece apenas ao passar o mouse no topo da tela) */}
       {!isTheaterMode && <BarraTopo autoHide={true} />}
-      <PerguntaRegionais temPracas={todosOsCanais.some((c) => ['Globo', 'SBT', 'Record', 'Band'].includes(c.name)) || nomesDasPracas().length > 0} />
 
       {!temCanais && <SemLista tipo="canais" />}
       {temCanais && <Suspense fallback={<LoadingFallback />}>
